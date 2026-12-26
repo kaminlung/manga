@@ -2,6 +2,10 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.3.2 (2026-12-26)
+- On the phone the title starts at the same height as in Where to watch. Why: "the app starts higher than the watch app. make this consistent".
+- No more blur at the top of the app on the Home Screen. Why: "there is some weird blur on top of both apps". Claude's note: iOS adds that blur itself; it stays away when the page starts below the status bar and a solid strip sits at its top (`.topedge`). iOS reads the status bar setting only when the app is added, so remove the app from the Home Screen and add it again (copy a backup first). Not tested on an iPhone.
+
 ## v0.3.1 (2026-12-26)
 - The app has a logo: an M that is also an open manga book, one solid page and one page in screentone dots. It shows on the phone's home screen and in the browser tab (there with fewer, bigger dots, Claude's choice, because the fine dots blur when tiny). `tools/icons.mjs` draws every size. Why: "i want to look into a logo similar with watch app"; "im currently thinking of an M that looks like an open manga book"; picked from four versions: "use the screentone page".
 
