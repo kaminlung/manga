@@ -35,7 +35,9 @@ button.icon{display:grid;place-items:center;flex:none;width:44px;padding:0}
 :focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .titlebar{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;margin-bottom:16px}
 .titlebar h1{flex:0 0 100%}
-.titlebar .icon{position:absolute;right:0;bottom:0}
+/* Black/white switch: a small quiet icon without a box; the tap area stays 44px and the icon lines up with the right edge */
+.titlebar .icon{position:absolute;right:-13px;bottom:-3px;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--mut)}
+.titlebar .icon svg{width:18px;height:18px}
 .ver{font-size:.72rem;font-weight:600;letter-spacing:.06em;color:var(--mut)}
 .eyebrow{margin:0 0 6px;font-size:.72rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
 #search{position:relative;isolation:isolate;border-radius:var(--r)}

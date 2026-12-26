@@ -4,6 +4,7 @@ Newest first. The number shows next to "Find a manga" on the home page. Every up
 
 ## v0.3.3 (2026-12-26)
 - The iPhone blur at the top is back and the black bar is gone: the page runs under the status bar again. The title, drawers and the reader's top buttons start below the blur (`--clear`), so it no longer covers them. Why: "the black bar behind status bar looks off. sometimes to logos even goes on top of the black bar"; "visually i like the blur. but it affects the sticky bar". Claude's note: the blur was measured on the owner's screenshot. iPhones no longer get the manifest, because Where to watch had one and showed the black bar while this app had none and didn't. Remove the app from the Home Screen and add it again.
+- The black/white button is a small plain icon without a box. Why: "this is not an important feature to get this much attention. maybe just a dark mode icon would suffice".
 
 ## v0.3.2 (2026-12-26)
 - On the phone the title starts at the same height as in Where to watch. Why: "the app starts higher than the watch app. make this consistent".
