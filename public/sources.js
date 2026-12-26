@@ -2,7 +2,7 @@
 //   check()              -> {ok, text}
 //   rows                 -> [{key, title, icon}] other lists the source has (only 'popular' is shown now)
 //   list(q, lang, page, key) -> {items:[{id, title, cover}], more}
-//   has(id, lang)        -> true or false: are there really chapters (only for sources whose list can't be trusted)
+//   has(id, lang)        -> true or false: are there really chapters to read, in the app or for an official source on its site (only for sources whose list can't be trusted)
 //   manga(id)            -> {title, author, about, facts, cover, dir}
 //   chapters(id, lang)   -> [{id, num, title, by, web}]  (web = opens on the publisher's own site; alt = also there)
 //   pages(chapterId, lang) -> [image address]
@@ -126,7 +126,7 @@ if (SAMPLE) {
     async check() { return {ok: true, text: (await load())[s.id].status}; },
     async list(q, lang, page, key = 'popular') {
       const d = (await load())[s.id], k = q.toLowerCase();
-      const has = id => !!d.manga.find(m => m.id === id).chapters[lang]?.length;
+      const has = id => !!d.manga.find(m => m.id === id).chapters[lang]?.some(c => s.official || !c.web);
       return {items: k ? d.manga.filter(m => has(m.id) && (m.title + ' ' + m.author).toLowerCase().includes(k)) : (d.lists[key] || []).filter(m => has(m.id)), more: false};
     },
     async manga(id) { return (await load())[s.id].manga.find(m => m.id === id); },

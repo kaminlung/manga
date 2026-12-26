@@ -6,12 +6,12 @@ const json = (d, s = 200, age = 300) => new Response(JSON.stringify(d), {status:
 const get = url => fetch(url, {headers: {'user-agent': UA}});
 const pass = async (url, age) => { const r = await get(url); return new Response(r.body, {status: r.status, headers: {'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': r.ok ? `public, max-age=${age}` : 'no-store', 'x-content-type-options': 'nosniff'}}); };
 
-// Is there really a chapter in this language (from this publisher)? MangaDex still lists titles whose chapters were taken down.
+// Is there really a chapter in this language: one that opens in the app, or with a group one on that publisher's site? MangaDex still lists titles whose chapters were taken down.
 // The answer is kept for 6 hours, for everyone, so MangaDex gets few of these questions.
 const has = async (req, ctx, id, lang, group) => {
   const kept = globalThis.caches?.default, old = await kept?.match(req.url); if (old) return old;
   const q = `limit=30&translatedLanguage[]=${lang}&contentRating[]=safe&contentRating[]=suggestive`;
-  const r = await get(`https://api.mangadex.org/${group ? `chapter?manga=${id}&groups[]=${group}&` : `manga/${id}/feed?`}${q}`);
+  const r = await get(`https://api.mangadex.org/${group ? `chapter?manga=${id}&groups[]=${group}&` : `manga/${id}/feed?includeExternalUrl=0&includeEmptyPages=0&`}${q}`);
   if (!r.ok) return json({error: 'source'}, r.status);
   const d = await r.json();
   const out = json({has: d.total > 30 || d.data.some(c => c.attributes.pages || /^https:\/\/(?!(www\.)?(bilibilicomics\.com|mangadex\.org)\/)/.test(c.attributes.externalUrl || ''))}, 200, 21600);

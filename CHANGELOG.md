@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.0.8 (2026-12-26)
+- MangaDex only lists manga with chapters that open in the app. Manga that only open on an official site are under that site's own source. Why: the owner answered "yes" when asked if those should be hidden from MangaDex too (own reason not stated).
+
 ## v0.0.7 (2026-12-26)
 - Manga without any English chapter are left out of the lists, in every source. MangaDex says they are in English, but the chapters were taken down. Why: "in home page i see manga with no english available. filter these".
 
