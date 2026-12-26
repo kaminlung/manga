@@ -10,7 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Manga">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=0.2.0">
+<link rel="stylesheet" href="style.css?v=0.2.1">
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
@@ -63,20 +63,22 @@
   <div id="pages" tabindex="-1"></div>
   <div class="ctl head">
     <div class="what"><b id="rTitle"></b><span id="rChap"></span></div>
+    <button class="icon" id="chL"></button>
+    <button class="icon" id="chR"></button>
     <button class="icon" data-close aria-label="Close reader"></button>
   </div>
   <div class="ctl foot">
     <div class="seek">
-      <button class="icon" id="chL" aria-label="Previous chapter"></button>
+      <button class="icon" id="pgL"></button>
       <span id="pNow"></span>
       <input type="range" id="seek" min="1" value="1" aria-label="Page">
-      <button class="icon" id="chR" aria-label="Next chapter"></button>
+      <button class="icon" id="pgR"></button>
     </div>
     <div class="seg" id="modes" role="group" aria-label="Reading direction"></div>
   </div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="sources.js?v=0.2.0"></script>
-<script src="app.js?v=0.2.0"></script>
+<script src="sources.js?v=0.2.1"></script>
+<script src="app.js?v=0.2.1"></script>
 </body>
 </html>

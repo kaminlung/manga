@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.2.0'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.2.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -12,6 +12,7 @@ const ICONS = {
   book: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/>',
   mark: '<path d="M6 4h12v17l-6-4.5L6 21z"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', you: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0"/>',
   out: '<path d="M7 17 17 7M9 7h8v8"/>',
+  prev: '<path d="m15 6-6 6 6 6"/>', next: '<path d="m9 6 6 6-6 6"/>',
   first: '<path d="m17 6-6 6 6 6M7 6v12"/>', last: '<path d="m7 6 6 6-6 6M17 6v12"/>',
 };
 const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICONS[n]; return s; };
@@ -321,6 +322,7 @@ function layout(p = at) {
   const s = $('seek'); s.max = urls.length; s.className = mode === 'rtl' ? 'rtl' : '';
   const rtl = mode === 'rtl';
   for (const [id, dir] of [['chL', rtl ? 1 : -1], ['chR', rtl ? -1 : 1]]) { const k = $(id); k.replaceChildren(icon(id === 'chL' ? 'first' : 'last')); k.ariaLabel = dir > 0 ? 'Next chapter' : 'Previous chapter'; k.disabled = !cur.chapters[ch + dir]; k.onclick = () => read(ch + dir, 0); }
+  for (const [id, dir] of [['pgL', rtl ? 1 : -1], ['pgR', rtl ? -1 : 1]]) { const k = $(id); k.replaceChildren(icon(id === 'pgL' ? 'prev' : 'next')); k.ariaLabel = dir > 0 ? 'Next page' : 'Previous page'; k.onclick = () => step(dir, false); }
   $('modes').replaceChildren(...MODES.map(([k, t, ic]) => { const m = el('button', {className: k === mode ? 'on' : ''}, icon(ic), t); m.ariaPressed = k === mode; m.onclick = () => { mode = k; store.set('mode:' + cur.key, k); layout(at); }; return m; }));
   jump(p, false);
 }
@@ -335,6 +337,7 @@ function mark(i) {
   const s = slides[i]; at = Math.min(s.first, urls.length); fill(i);
   const from = Math.min(s.first + 1, urls.length), to = Math.min(s.last + 1, urls.length);
   $('pNow').textContent = (from === to ? from : from + '-' + to) + ' / ' + urls.length; $('seek').value = from;
+  const [back, on] = mode === 'rtl' ? ['pgR', 'pgL'] : ['pgL', 'pgR']; $(back).disabled = !i; $(on).disabled = i === slides.length - 1;
   const c = cur.chapters[ch], next = cur.chapters[ch + 1], end = s.last >= urls.length - 1; // the last page counts as read
   if (end) setRead(c);
   if (end && next && !next.closed) setAt(next, 0); else setAt(c, Math.min(at, urls.length - 1), end && !next);
@@ -346,7 +349,7 @@ const nowSlide = () => {
 let raf = 0;
 box.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (R.open && slides.length) mark(nowSlide()); }); }, {passive: true});
 $('seek').oninput = e => jump(+e.target.value - 1, false);
-const step = d => { const i = nowSlide() + d; if (i >= 0 && i < slides.length) jump(slides[i].first, true); };
+const step = (d, smooth = true) => { const i = nowSlide() + d; if (i >= 0 && i < slides.length) jump(slides[i].first, smooth); };
 box.addEventListener('click', e => {
   if (e.target.closest('button')) return;
   const x = e.clientX / innerWidth;
