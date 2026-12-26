@@ -1,7 +1,8 @@
 // Every source is one object with the same functions, so a new source is one more object in SOURCES:
 //   check()              -> {ok, text}
 //   rows                 -> [{key, title, icon}] other lists the source has (only 'popular' is shown now)
-//   list(q, lang, page, key) -> {items:[{id, title, cover}], more}
+//   list(q, lang, from, n, key) -> {items:[{id, title, cover}], total}  (n manga from place `from` on)
+//   rate                 -> with has(): roughly which part of the listed manga can be read (1 when left out)
 //   has(id, lang)        -> true or false: are there really chapters to read, in the app or for an official source on its site (only for sources whose list can't be trusted)
 //   manga(id)            -> {title, author, about, facts, cover, dir}
 //   chapters(id, lang)   -> [{id, num, title, by, web}]  (web = opens on the publisher's own site; alt = also there)
@@ -12,7 +13,7 @@
 const SAMPLE = 'sample' in document.documentElement.dataset || new URLSearchParams(location.search).has('sample');
 const getJSON = async u => { const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
 const LANGS = {en: 'English', ja: 'Japanese'};
-const per = 24;
+const MAX_LIST = 10000; // MangaDex shows no more than this many of any list
 
 const mdText = o => o ? o.en || o['ja-ro'] || Object.values(o)[0] || '' : '';
 const mdTitle = a => (a.altTitles.find(t => t.en) && !a.title.en ? a.altTitles.find(t => t.en).en : mdText(a.title));
@@ -25,7 +26,7 @@ const dead = ['www.bilibilicomics.com', 'bilibilicomics.com', 'mangadex.org']; /
 const webLink = u => { try { const l = new URL(u); return l.protocol === 'https:' && !dead.includes(l.hostname) ? l.href : ''; } catch { return ''; } };
 
 const mangadex = {
-  id: 'mangadex', name: 'MangaDex', site: 'mangadex.org', about: 'Large library, translated by fan groups',
+  id: 'mangadex', rate: .8, name: 'MangaDex', site: 'mangadex.org', about: 'Large library, translated by fan groups',
   rows: [{key: 'popular', title: 'Popular', icon: 'flame'}, {key: 'updated', title: 'Recently updated', icon: 'spark'}, {key: 'rated', title: 'Top rated', icon: 'star'}, {key: 'finished', title: 'Finished stories', icon: 'done'}],
   query(q, lang, extra, key = 'popular') {
     const p = new URLSearchParams(extra);
@@ -43,9 +44,9 @@ const mangadex = {
     const d = await getJSON(this.query('', 'en', {limit: 1}));
     return {ok: true, text: d.total.toLocaleString('en') + ' manga listed'};
   },
-  async list(q, lang, page, key) {
-    const d = await getJSON(this.query(q, lang, {limit: per, offset: page * per}, key));
-    return {items: d.data.map(m => ({id: m.id, title: mdTitle(m.attributes), cover: mdCover(m, 512)})), more: d.total > (page + 1) * per};
+  async list(q, lang, from, n, key) {
+    const d = await getJSON(this.query(q, lang, {limit: n, offset: from}, key));
+    return {items: d.data.map(m => ({id: m.id, title: mdTitle(m.attributes), cover: mdCover(m, 512)})), total: d.total};
   },
   async has(id, lang) { return (await getJSON(`/api/md/has/${id}/${lang}${this.group ? '/' + this.group : ''}`)).has; },
   async manga(id) {
@@ -82,10 +83,10 @@ const pepper = {
   img: (ep, lang, p) => { const n = ep.match(/^ep(\d+)/)[1]; return `${PC}${ep}/low-res/${pcLang[lang]}_Pepper-and-Carrot_by-David-Revoy_E${n}${p == null ? '' : 'P' + String(p).padStart(2, '0')}.jpg`; },
   retry: u => u.endsWith('.jpg') ? u.replace(/jpg$/, 'gif') : '', // a few pages are animated
   async check() { const e = await this.episodes(); return {ok: true, text: e.length + ' chapters in English and Japanese'}; },
-  async list(q, lang, page, key) {
-    if (!q && key === 'chapters') return {items: (await this.chapters('pc', lang)).map(c => ({id: 'pc', ch: c.id, title: c.num + ' · ' + c.title, cover: this.img(c.id, lang)})), more: false};
+  async list(q, lang, from, n, key) {
+    if (!q && key === 'chapters') { const all = await this.chapters('pc', lang); return {items: all.slice(from, from + n).map(c => ({id: 'pc', ch: c.id, title: c.num + ' · ' + c.title, cover: this.img(c.id, lang)})), total: all.length}; }
     const hit = !q || 'pepper&carrot pepper and carrot david revoy'.includes(q.toLowerCase());
-    return {items: hit ? [{id: 'pc', title: 'Pepper&Carrot', cover: this.img((await this.episodes())[0].name, 'en')}] : [], more: false};
+    return {items: hit ? [{id: 'pc', title: 'Pepper&Carrot', cover: this.img((await this.episodes())[0].name, 'en')}] : [], total: hit ? 1 : 0};
   },
   async manga() {
     return {title: 'Pepper&Carrot', author: 'David Revoy', about: 'Pepper is a young witch who lives in the forest of Squirrel’s End with her cat Carrot. Free and open comic, licensed CC BY 4.0.',
@@ -101,9 +102,9 @@ const pepper = {
 };
 
 // Publishers' own sites. MangaDex knows which chapters they have; reading happens on the site itself, never in this app.
-const official = (id, name, site, group) => ({...mangadex, id, name, site, group, official: true, rows: mangadex.rows.slice(0, 1),
+const official = (id, name, site, group) => ({...mangadex, id, name, site, group, official: true, rate: 1, rows: mangadex.rows.slice(0, 1),
   async check() { return {ok: true, text: (await getJSON(this.query('', 'en', {limit: 1}))).total.toLocaleString('en') + ' manga listed'}; },
-  async list(q, lang, page, key) { return lang === 'en' ? mangadex.list.call(this, q, lang, page, key) : {items: [], more: false}; },
+  async list(q, lang, from, n, key) { return lang === 'en' ? mangadex.list.call(this, q, lang, from, n, key) : {items: [], total: 0}; },
 });
 
 // Its titles come from mangamillion.js, their chapters from millionchapters.js, covers and descriptions from MangaDex.
@@ -117,7 +118,7 @@ const million = {
     return rows.map(([id, , title, md, by]) => { const m = known.get(md); return {id: String(id), title, cover: m ? mdCover(m, 512) : '', info: m ? mdInfo(m) : by || ''}; });
   },
   async check() { return {ok: true, text: MILLION.length + ' manga listed'}; },
-  async list(q, lang, page) { return lang === 'en' ? {items: await this.items(MILLION.slice(page * per, (page + 1) * per)), more: MILLION.length > (page + 1) * per} : {items: [], more: false}; },
+  async list(q, lang, from, n) { return lang === 'en' ? {items: await this.items(MILLION.slice(from, from + n)), total: MILLION.length} : {items: [], total: 0}; },
   async manga(id) { const [, , title, md, by] = this.row(id); return {...(md ? await mangadex.manga(md) : {author: by || '', about: '', facts: '', cover: '', dir: 'rtl'}), title}; },
   async chapters(id, lang) {
     const out = [], chapter = n => out.push({id: String(n), num: String(out.length + 1), title: '', by: '', web: `https://${this.site}/en/title/${id}/chapter/${n}`});
@@ -144,7 +145,7 @@ let findAll = async q => {
     return getJSON('/api/md/manga?' + p).then(d => d.data);
   };
   const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  const [own, followed, best] = await Promise.all([pepper.list(q, 'en', 0).then(l => l.items, () => []), ask('followedCount', 9), ask('relevance', 4)]);
+  const [own, followed, best] = await Promise.all([pepper.list(q, 'en', 0, 1).then(l => l.items, () => []), ask('followedCount', 9), ask('relevance', 4)]);
   const all = [...new Map([...followed, ...best].map(m => [m.id, m])).values()];
   // MANGA MILLION titles that MangaDex did not find
   const extra = MILLION.filter(m => plain(m[2]).includes(plain(q) || '?') && !all.some(x => x.id === m[3])).slice(0, 5), onMillion = extra.length ? await million.items(extra).catch(() => []) : [];
@@ -183,10 +184,11 @@ if (SAMPLE) {
   for (const s of SOURCES) Object.assign(s, {
     has: null, // the saved lists are filtered below
     async check() { return {ok: true, text: (await load())[s.id].status}; },
-    async list(q, lang, page, key = 'popular') {
+    async list(q, lang, from, n, key = 'popular') {
       const d = (await load())[s.id], k = q.toLowerCase();
       const has = id => !!d.manga.find(m => m.id === id).chapters[lang]?.some(c => s.official || !c.web);
-      return {items: k ? d.manga.filter(m => has(m.id) && (m.title + ' ' + m.author).toLowerCase().includes(k)) : (d.lists[key] || []).filter(m => has(m.id)), more: false};
+      const all = k ? d.manga.filter(m => has(m.id) && (m.title + ' ' + m.author).toLowerCase().includes(k)) : (d.lists[key] || []).filter(m => has(m.id));
+      return {items: all.slice(from, from + n), total: all.length};
     },
     async manga(id) { return (await load())[s.id].manga.find(m => m.id === id); },
     async chapters(id, lang) { return (await load())[s.id].manga.find(m => m.id === id).chapters[lang] || []; },

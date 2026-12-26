@@ -38,9 +38,9 @@ if (!("standalone" in navigator)) document.head.append(Object.assign(document.cr
   <div id="results" hidden></div>
   <div id="homeList">
   <div class="chiplabel"><span>Read from</span><button class="chip" id="srcChip" aria-haspopup="menu"></button><button class="chip" id="langChip" aria-haspopup="menu" hidden></button></div>
-  <h2 class="sec"><i id="listIcon"></i><span id="listTitle">Popular</span></h2>
+  <h2 class="sec" id="listHead"><i id="listIcon"></i><span id="listTitle">Popular</span></h2>
   <div class="grid" id="grid"></div>
-  <button class="wide" id="more" hidden>Show more</button>
+  <div class="pager" id="pager" role="navigation" aria-label="List pages"></div>
   </div>
   </div>
   <div id="pgYou" hidden>
