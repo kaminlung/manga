@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.0.6 (2026-12-26)
+- Language button hidden; the app shows English. Why: "hide the language filter for now, will add this later in other location".
+
 ## v0.0.5 (2026-12-26)
 - Five official sites as sources: MANGA Plus, K MANGA, Manga UP!, Alpha Manga and NamiComi. MangaDex supplies the list of what they have; chapters open on the site itself. Why: "yes add more sources for now".
 - "Read on ..." button in the manga drawer when the publisher has the manga on its own site. Reason: same request.

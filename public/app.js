@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.0.5'; // raise with every update, and add a line to CHANGELOG.md
+const VERSION = '0.0.6'; // raise with every update, and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -16,7 +16,7 @@ const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/s
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('mr.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('mr.' + k, JSON.stringify(v)); } catch {} }};
 
 let src = SOURCES.find(s => s.id === store.get('src')) || SOURCES[0];
-let lang = LANGS[store.get('lang')] ? store.get('lang') : 'en';
+let lang = 'en'; // the language button (#langChip) is hidden until it gets a new place; then read store 'lang' again
 let query = '', page = 0, run = 0;
 
 let toastT;
@@ -94,7 +94,7 @@ function openMenu(anchor, items, isOn, pick) { // items: [{value, label, small, 
   }
   document.body.append(m); anchor.ariaExpanded = 'true';
   const r = anchor.getBoundingClientRect(), wide = document.documentElement.clientWidth;
-  m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, wide - 8 - m.offsetWidth)) + 'px';
+  m.style.right = Math.max(8, wide - r.right) + 'px'; // held on the right, so it can't slide off screen when the counts arrive
   m.style.top = r.bottom + 8 + 'px'; m.style.maxHeight = Math.max(200, innerHeight - r.bottom - 20) + 'px';
   const stop = new AbortController(), on = (t, type, f, o) => t.addEventListener(type, f, {...o, signal: stop.signal});
   closeMenu = () => { stop.abort(); m.remove(); anchor.ariaExpanded = 'false'; closeMenu = () => {}; };
