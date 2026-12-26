@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.2.4 (2026-12-26)
+- The app has a logo: an M that is also an open manga book, one solid page and one page in screentone dots. It shows on the phone's home screen and in the browser tab (there with fewer, bigger dots, Claude's choice, because the fine dots blur when tiny). `tools/icons.mjs` draws every size. Why: "i want to look into a logo similar with watch app"; "im currently thinking of an M that looks like an open manga book"; picked from four versions: "use the screentone page".
+
 ## v0.2.3 (2026-12-26)
 - The cross on Continue reading is gone. Tap and hold a cover (or right-click with a mouse) opens a small drawer instead, on every cover and search result: Continue or Start reading, Start this chapter again, Chapters and info, Add to or Remove from readlist, Remove from Continue reading. Why: "i dont like an x in the list. its too prominent"; "i like to have the tap and hold approach". The options are Claude's choice ("it should be usefull ones").
 
