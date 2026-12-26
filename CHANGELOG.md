@@ -2,6 +2,10 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.3.4 (2026-12-26)
+- The manga drawer is laid out like the movie drawer in Where to watch: a round 40px close button in its own bar above the content, the cover on one half, "Readlist" as a button with a word level with the bottom of the cover (it was an icon on the cover), a two-line description, the same height, and a centred window on a computer. The close button is the same in the tap-and-hold menu and the reader, and has no white ring when a drawer opens. Why: "the close button in the detail drawer in manga is really large and overlaps content. i want it to be more consistent with movie app". Claude's note: buttons keep this app's less rounded corners; only the close button is round.
+- Dark mode is darker: almost no light haze on the page, a solid near-black drawer with only a faint glow of the cover at the top, no glow around the main button, and text a touch softer than pure white. The page behind a manga in the reader was already pure black. Why: "the manga app is really light in dark mode is this good for an app for reading".
+
 ## v0.3.3 (2026-12-26)
 - The iPhone blur at the top is back and the black bar is gone: the page runs under the status bar again. The title, drawers and the reader's top buttons start below the blur (`--clear`), so it no longer covers them. Why: "the black bar behind status bar looks off. sometimes to logos even goes on top of the black bar"; "visually i like the blur. but it affects the sticky bar". Claude's note: the blur was measured on the owner's screenshot. iPhones no longer get the manifest, because Where to watch had one and showed the black bar while this app had none and didn't. Remove the app from the Home Screen and add it again.
 - The black/white button is a small plain icon without a box. Why: "this is not an important feature to get this much attention. maybe just a dark mode icon would suffice".

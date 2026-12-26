@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.3.3'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.3.4'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -33,7 +33,7 @@ const toast = (text, act, name = 'Undo') => {
 
 /* ---------- drawers: ✕, Esc, Back, tap outside and drag down all close ---------- */
 const openStack = [];
-const open = d => { if (d.open) return; d.showModal(); openStack.push(d); try { history.pushState({depth: openStack.length}, ''); } catch {} };
+const open = d => { if (d.open) return; d.showModal(); d.focus({preventScroll: true}); /* no focus ring on the close button */ openStack.push(d); try { history.pushState({depth: openStack.length}, ''); } catch {} };
 const drop = depth => { while (openStack.length > depth) { const d = openStack.pop(); d.close(); if (d.id === 'reader') leaveReader(); } refreshYou(); if (picked && !$('acts').open) { const go = picked; picked = null; go(); } };
 const shut = d => { if (!d.open) return; const depth = openStack.indexOf(d); history.back(); setTimeout(() => { if (openStack[depth] === d) drop(depth); }, 300); };
 try { history.replaceState(null, ''); } catch {} // a reload keeps the old drawer state
@@ -76,10 +76,14 @@ const card = (m, s = src) => { const b = el('button', {className: 'open'}, cover
 let saved = store.get('readlist', []);
 const isSaved = (s, id) => saved.some(x => x.src === s.id && x.id === id);
 const keep = url => url?.startsWith('blob:') ? '' : url || ''; // the test page's covers only exist while it is open
-const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk').forEach(paintMark); };
+const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk,.save').forEach(paintMark); };
 const paintMark = b => { const on = isSaved(b.from, b.manga.id); b.classList.toggle('on', on); b.ariaPressed = on; b.ariaLabel = (on ? 'Remove from readlist: ' : 'Add to readlist: ') + b.manga.title; b.closest('#saved .card')?.classList.toggle('gone', !on); };
 function markBtn(m, s) {
   const b = el('button', {className: 'bmk', manga: m, from: s}, icon('mark')); b.onclick = () => toggleSaved(m, s);
+  paintMark(b); return b;
+}
+function saveBtn(m, s) { // the same with a word, for the manga drawer
+  const b = el('button', {className: 'save', manga: m, from: s}, icon('mark'), 'Readlist'); b.onclick = () => toggleSaved(m, s);
   paintMark(b); return b;
 }
 function toggleSaved(m, s) {
@@ -270,10 +274,10 @@ const setAt = (c, p, end = false) => store.set('at:' + cur.key, {ch: c.id, n: re
 const label = c => c.num == null ? 'One-shot' : 'Chapter ' + c.num;
 async function openManga(m, s = src) {
   const me = cur = {src: s, lang, id: m.id, key: s.id + '/' + m.id, title: m.title, cover: keep(m.cover), info: null, chapters: null};
-  const body = $('sheetBody'), title = el('h2', {id: 'sheetTitle', textContent: m.title.replaceAll('&', '&\u200b')}), side = el('div', {}, title);
+  const body = $('sheetBody'), title = el('h2', {id: 'sheetTitle', textContent: m.title.replaceAll('&', '&\u200b')}), side = el('div', {className: 'side'}, title);
   const rest = el('div', {className: 'note', textContent: 'Loading chapters…'});
   $('sheetBd').style.backgroundImage = m.cover ? `url("${m.cover}")` : '';
-  body.replaceChildren(el('div', {className: 'info'}, el('div', {className: 'pic'}, cover(m.cover), markBtn(m, s)), side), rest); body.scrollTop = 0;
+  body.replaceChildren(el('div', {className: 'info'}, el('div', {className: 'pic'}, cover(m.cover)), side, saveBtn(m, s)), rest); body.scrollTop = 0;
   open($('sheet'));
   try {
     [me.info, me.all] = await Promise.all([me.src.manga(m.id), me.src.chapters(m.id, me.lang)]);
@@ -349,7 +353,7 @@ async function read(n, p) {
   if (!R.open) { R.classList.remove('quiet'); open(R); box.focus({preventScroll: true}); }
   layout(p);
 }
-function leaveReader() { reading++; box.replaceChildren(); slides = []; const [side, rest] = [document.querySelector('#sheetBody .info>div:last-child'), document.querySelector('#sheetBody').lastChild]; if (cur?.info && side) drawManga(side, rest); }
+function leaveReader() { reading++; box.replaceChildren(); slides = []; const [side, rest] = [document.querySelector('#sheetBody .side'), document.querySelector('#sheetBody').lastChild]; if (cur?.info && side) drawManga(side, rest); }
 
 function layout(p = at) {
   box.className = mode === 'scroll' ? 'scroll' : 'paged ' + mode;

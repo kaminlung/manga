@@ -18,7 +18,7 @@ if (!("standalone" in navigator)) document.head.append(Object.assign(document.cr
 <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icon.svg" sizes="any" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=0.3.3">
+<link rel="stylesheet" href="style.css?v=0.3.4">
 </head>
 <body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
@@ -61,14 +61,14 @@ if (!("standalone" in navigator)) document.head.append(Object.assign(document.cr
   <button data-p="you"><span>For you</span></button>
 </nav>
 
-<dialog id="sheet" aria-labelledby="sheetTitle">
+<dialog id="sheet" tabindex="-1" aria-labelledby="sheetTitle">
   <i class="bd" id="sheetBd" aria-hidden="true"></i>
-  <div class="bar"><i class="handle" aria-hidden="true"></i><button class="icon" data-close aria-label="Close"></button></div>
+  <div class="bar"><i class="handle" aria-hidden="true"></i><button class="x" data-close aria-label="Close"></button></div>
   <div class="body" id="sheetBody"></div>
 </dialog>
 
-<dialog id="acts" aria-labelledby="actsTitle">
-  <div class="bar"><i class="handle" aria-hidden="true"></i><div class="what"><h2 id="actsTitle"></h2><span id="actsAt"></span></div><button class="icon" data-close aria-label="Close"></button></div>
+<dialog id="acts" tabindex="-1" aria-labelledby="actsTitle">
+  <div class="bar"><i class="handle" aria-hidden="true"></i><div class="what"><h2 id="actsTitle"></h2><span id="actsAt"></span></div><button class="x" data-close aria-label="Close"></button></div>
   <div class="body" id="actsBody"></div>
 </dialog>
 
@@ -78,7 +78,7 @@ if (!("standalone" in navigator)) document.head.append(Object.assign(document.cr
     <div class="what"><b id="rTitle"></b><span id="rChap"></span></div>
     <button class="icon" id="chL"></button>
     <button class="icon" id="chR"></button>
-    <button class="icon" data-close aria-label="Close reader"></button>
+    <button class="x" data-close aria-label="Close reader"></button>
   </div>
   <div class="ctl foot">
     <div class="seek">
@@ -91,8 +91,8 @@ if (!("standalone" in navigator)) document.head.append(Object.assign(document.cr
   </div>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="mangamillion.js?v=0.3.3"></script>
-<script src="sources.js?v=0.3.3"></script>
-<script src="app.js?v=0.3.3"></script>
+<script src="mangamillion.js?v=0.3.4"></script>
+<script src="sources.js?v=0.3.4"></script>
+<script src="app.js?v=0.3.4"></script>
 </body>
 </html>
