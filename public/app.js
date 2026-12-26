@@ -194,10 +194,10 @@ for (const t of document.querySelectorAll('#tabbar button')) { t.prepend(icon(PA
 $('listMark').append(icon('mark')); $('goingMark').append(icon('book'));
 
 /* ---------- the list on Home: numbered pages, with the same pager as Browse in Where to watch ----------
-   A page is 8 rows on phones and tablets, 6 on a computer. Some listed manga turn out to have nothing to read and are left out, so page 5 does not start at a fixed place:
+   A page is 8 rows on phones, 9 on tablets, 6 on a computer. Some listed manga turn out to have nothing to read and are left out, so page 5 does not start at a fixed place:
    `starts` remembers where each page begins in the source's list. A page you jump to starts at an estimate, and going back from there fills up backwards. */
 let S; // the open list: {from: source, size, step: listed manga needed for a full page, total, pages, page, starts, kept: pages by their start}
-const pageSize = () => matchMedia('(min-width:900px)').matches ? 36 : matchMedia('(min-width:600px)').matches ? 32 : 24;
+const pageSize = () => matchMedia('(min-width:600px)').matches ? 36 : 24; // both fill whole rows of 3, 4 and 6, so turning a tablet leaves no gap either
 // `size` readable manga from place `at` on, or with `back` the ones just before it. show(items so far) is called as they become known.
 async function collect(L, at, back, asks, show = () => {}) {
   let out = [], start = at, end = at;
