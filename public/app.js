@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.0.6'; // raise with every update, and add a line to CHANGELOG.md
+const VERSION = '0.0.7'; // raise with every update, and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -62,14 +62,28 @@ const card = m => { const b = el('button', {className: 'open'}, cover(m.cover), 
 
 async function load(more = false) {
   const me = ++run, grid = $('grid');
-  if (!more) { page = 0; grid.replaceChildren(...Array.from({length: 9}, () => el('div', {className: 'card'}, el('i', {className: 'cover sk'})))); }
+  if (!more) { page = 0; grid.replaceChildren(); }
+  const wait = n => { const now = [...grid.querySelectorAll('.wait')]; while (now.length > n) now.pop().remove(); for (let i = now.length; i < n; i++) grid.append(el('div', {className: 'card wait'}, el('i', {className: 'cover sk'}))); };
+  wait(9);
   $('listIcon').replaceChildren(icon(query ? 'search' : 'flame')); $('listTitle').textContent = query ? `Results for “${query}”` : 'Popular on ' + src.name; $('more').hidden = true;
   try {
     const d = await src.list(query, lang, page); if (me !== run) return;
-    more ? grid.append(...d.items.map(card)) : grid.replaceChildren(...d.items.map(card)); $('more').hidden = !d.more;
+    // Only titles with chapters to read. Each card takes the first grey place as soon as it and those before it are known, so nothing moves.
+    const list = d.items, from = src, ok = list.map(() => !from.has || null); let shown = 0, next = 0;
+    const show = () => {
+      for (; shown < list.length && ok[shown] !== null; shown++) if (ok[shown]) { const c = card(list[shown]), place = grid.querySelector('.wait'); place ? place.replaceWith(c) : grid.append(c); }
+      wait(Math.min(9, list.length - shown));
+    };
+    show();
+    const ask = async () => { while (me === run && next < list.length) { const i = next++; ok[i] = await from.has(list[i].id, lang).catch(() => from.has(list[i].id, lang)).catch(() => true); if (me === run) show(); } };
+    if (from.has) await Promise.all([ask(), ask(), ask(), ask()]);
+    if (me !== run) return;
+    $('more').hidden = !d.more;
+    if (!grid.children.length && d.more) { page++; return load(true); }
     if (!grid.children.length) { const o = SOURCES.find(s => s !== src && !s.official); grid.replaceChildren(say(query ? `Nothing found on ${src.name}${sample}.` : `${src.name} has nothing in ${LANGS[lang]}${sample}.`, btn('Try ' + o.name, () => setSource(o)))); }
   } catch {
     if (me !== run) return;
+    wait(0);
     if (more) { page--; $('more').hidden = false; toast(src.name + ' is not responding.'); } else grid.replaceChildren(say(`${src.name} is not responding.`, btn('Try again', () => load())));
   }
 }
@@ -104,7 +118,7 @@ function openMenu(anchor, items, isOn, pick) { // items: [{value, label, small, 
     const d = {ArrowDown: 1, ArrowUp: -1}[e.key]; if (!d) return;
     e.preventDefault(); const all = [...m.querySelectorAll('button')], i = all.indexOf(document.activeElement); all[i < 0 ? 0 : (i + d + all.length) % all.length].focus();
   });
-  on(window, 'scroll', e => { if (!m.contains(e.target)) closeMenu(); }, {capture: true, passive: true}); on(window, 'resize', () => closeMenu());
+  const y = scrollY; on(window, 'scroll', e => { if (!m.contains(e.target) && Math.abs(scrollY - y) > 8) closeMenu(); }, {capture: true, passive: true}); on(window, 'resize', () => closeMenu());
 }
 const known = {}; // what each source answered, so a second look is instant
 $('srcChip').onclick = async () => {

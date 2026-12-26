@@ -6,8 +6,21 @@ const json = (d, s = 200, age = 300) => new Response(JSON.stringify(d), {status:
 const get = url => fetch(url, {headers: {'user-agent': UA}});
 const pass = async (url, age) => { const r = await get(url); return new Response(r.body, {status: r.status, headers: {'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': r.ok ? `public, max-age=${age}` : 'no-store', 'x-content-type-options': 'nosniff'}}); };
 
+// Is there really a chapter in this language (from this publisher)? MangaDex still lists titles whose chapters were taken down.
+// The answer is kept for 6 hours, for everyone, so MangaDex gets few of these questions.
+const has = async (req, ctx, id, lang, group) => {
+  const kept = globalThis.caches?.default, old = await kept?.match(req.url); if (old) return old;
+  const q = `limit=30&translatedLanguage[]=${lang}&contentRating[]=safe&contentRating[]=suggestive`;
+  const r = await get(`https://api.mangadex.org/${group ? `chapter?manga=${id}&groups[]=${group}&` : `manga/${id}/feed?`}${q}`);
+  if (!r.ok) return json({error: 'source'}, r.status);
+  const d = await r.json();
+  const out = json({has: d.total > 30 || d.data.some(c => c.attributes.pages || /^https:\/\/(?!(www\.)?(bilibilicomics\.com|mangadex\.org)\/)/.test(c.attributes.externalUrl || ''))}, 200, 21600);
+  if (kept) ctx?.waitUntil(kept.put(req.url, out.clone()));
+  return out;
+};
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url), p = u.pathname;
     if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (req.method !== 'GET') return json({error: 'GET only'}, 405);
@@ -15,6 +28,7 @@ export default {
     try {
       if (p === '/api/pc/episodes') return await pass('https://www.peppercarrot.com/0_sources/episodes.json', 3600);
       if (p === '/api/md/statistics/manga') return await pass('https://api.mangadex.org/statistics/manga' + u.search, 3600);
+      if (m = p.match(new RegExp(`^/api/md/has/(${ID})/(en|ja)(?:/(${ID}))?$`))) return await has(req, ctx, ...m.slice(1));
       if (new RegExp(`^/api/md/manga(/${ID}(/feed)?)?$`).test(p)) return await pass('https://api.mangadex.org' + p.slice(7) + u.search, 300);
       if (m = p.match(new RegExp(`^/api/md/cover/(${ID})/([\\w-]+\\.(?:jpe?g|png|gif|webp)\\.(?:256|512)\\.jpg)$`, 'i'))) return await pass(`https://uploads.mangadex.org/covers/${m[1]}/${m[2]}`, 604800);
       if (m = p.match(new RegExp(`^/api/md/pages/(${ID})$`))) {

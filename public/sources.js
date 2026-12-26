@@ -2,6 +2,7 @@
 //   check()              -> {ok, text}
 //   rows                 -> [{key, title, icon}] other lists the source has (only 'popular' is shown now)
 //   list(q, lang, page, key) -> {items:[{id, title, cover}], more}
+//   has(id, lang)        -> true or false: are there really chapters (only for sources whose list can't be trusted)
 //   manga(id)            -> {title, author, about, facts, cover, dir}
 //   chapters(id, lang)   -> [{id, num, title, by, web}]  (web = opens on the publisher's own site; alt = also there)
 //   pages(chapterId, lang) -> [image address]
@@ -37,12 +38,13 @@ const mangadex = {
   },
   async check() {
     const d = await getJSON(this.query('', 'en', {limit: 1}));
-    return {ok: true, text: d.total.toLocaleString('en') + ' manga in English'};
+    return {ok: true, text: d.total.toLocaleString('en') + ' manga listed'};
   },
   async list(q, lang, page, key) {
     const d = await getJSON(this.query(q, lang, {limit: per, offset: page * per}, key));
     return {items: d.data.map(m => ({id: m.id, title: mdTitle(m.attributes), cover: mdCover(m, 512)})), more: d.total > (page + 1) * per};
   },
+  async has(id, lang) { return (await getJSON(`/api/md/has/${id}/${lang}${this.group ? '/' + this.group : ''}`)).has; },
   async manga(id) {
     const m = (await getJSON(`/api/md/manga/${id}?includes[]=cover_art&includes[]=author`)).data, a = m.attributes;
     return {title: mdTitle(a), author: mdRel(m, 'author').map(r => r.attributes.name).join(', '), about: mdText(a.description).split(/\n-{3,}|\n\*\*/)[0].trim(),
@@ -97,7 +99,7 @@ const pepper = {
 
 // Publishers' own sites. MangaDex knows which chapters they have; reading happens on the site itself, never in this app.
 const official = (id, name, site, group) => ({...mangadex, id, name, site, group, official: true, rows: mangadex.rows.slice(0, 1),
-  async check() { return {ok: true, text: (await getJSON(this.query('', 'en', {limit: 1}))).total.toLocaleString('en') + ' manga in English'}; },
+  async check() { return {ok: true, text: (await getJSON(this.query('', 'en', {limit: 1}))).total.toLocaleString('en') + ' manga listed'}; },
   async list(q, lang, page, key) { return lang === 'en' ? mangadex.list.call(this, q, lang, page, key) : {items: [], more: false}; },
 });
 
@@ -120,10 +122,11 @@ if (SAMPLE) {
   });
   const opened = {};
   for (const s of SOURCES) Object.assign(s, {
+    has: null, // the saved lists are filtered below
     async check() { return {ok: true, text: (await load())[s.id].status}; },
     async list(q, lang, page, key = 'popular') {
       const d = (await load())[s.id], k = q.toLowerCase();
-      const has = id => d.manga.find(m => m.id === id).langs.includes(lang);
+      const has = id => !!d.manga.find(m => m.id === id).chapters[lang]?.length;
       return {items: k ? d.manga.filter(m => has(m.id) && (m.title + ' ' + m.author).toLowerCase().includes(k)) : (d.lists[key] || []).filter(m => has(m.id)), more: false};
     },
     async manga(id) { return (await load())[s.id].manga.find(m => m.id === id); },
