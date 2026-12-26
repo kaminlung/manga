@@ -2,6 +2,15 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.1.0 (2026-12-26)
+- Readlist: a bookmark on every cover (also in the manga drawer) saves a manga on this device. Why: "i want to add a readlist same as the watchlist from watch app"; "have a bookmark icon on top of the manga".
+- Bottom bar with Home and For you; the readlist is on For you. Why: "this should be in a for you bottomtab bar like in watch app".
+- Chapter list shows where you are and greys out chapters you finished. Why: "i want to see where im currently add and grey out chapters that i have read". A chapter counts as read once its last page was on screen. On official sites the app can't see that, so there the last chapter you opened is where you are.
+- Undo after removing a manga from the readlist; Continue reading at the top of For you, which opens the page where you stopped; a tick on every chapter to mark it read or not read by hand. Why: suggested by Claude, the owner said yes.
+- Copy backup and Restore backup at the bottom of For you: a code with the readlist and progress for another device. It merges and never deletes; for each manga the newest position wins. Why: "copy and pasting a code if i want to continue on different device"; "do it in same location and same style as the copy code from watch app".
+- Reader: close button top right. Why: "everywhere else is on top right, make it consistent".
+- Browser title is "Manga reader" (was "Manga reader test").
+
 ## v0.0.8 (2026-12-26)
 - MangaDex only lists manga with chapters that open in the app. Manga that only open on an official site are under that site's own source. Why: the owner answered "yes" when asked if those should be hidden from MangaDex too (own reason not stated).
 

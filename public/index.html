@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Manga reader test</title>
+<title>Manga reader</title>
 <meta name="claude:search" content="A manga reader for phone and tablet in black and white. Pick an online source, search, open a manga, and read a chapter by swiping right to left, left to right, or scrolling down. A first test with saved sample chapters.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
@@ -16,11 +16,12 @@
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
 <main>
   <header class="titlebar">
-    <p class="eyebrow">Find a manga</p>
+    <p class="eyebrow" id="eyebrow">Find a manga</p>
     <span class="ver" id="ver"></span>
     <h1>Manga <span>reader</span></h1>
     <button class="icon" id="theme"></button>
   </header>
+  <div id="pgHome">
   <form id="search" role="search">
     <input id="q" type="search" placeholder="Search manga" aria-label="Search manga" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
     <button type="button" class="clear" id="clearQ" aria-label="Clear search"></button>
@@ -30,7 +31,24 @@
   <h2 class="sec"><i id="listIcon"></i><span id="listTitle">Popular</span></h2>
   <div class="grid" id="grid"></div>
   <button class="wide" id="more" hidden>Show more</button>
+  </div>
+  <div id="pgYou" hidden>
+    <div id="goingBox" hidden>
+      <h2 class="sec"><i id="goingMark"></i><span>Continue reading</span></h2>
+      <div class="grid" id="going"></div>
+    </div>
+    <h2 class="sec"><i id="listMark"></i><span>Readlist</span></h2>
+    <div class="grid" id="saved"></div>
+    <div class="bk">
+      <p>Your readlist and reading progress are saved on this device only. Copy a backup to keep them safe, or to move them to another device.</p>
+      <div><button class="chip" id="bkCopy">Copy backup</button><button class="chip" id="bkRestore">Restore backup</button></div>
+    </div>
+  </div>
 </main>
+<nav id="tabbar" aria-label="Pages">
+  <button data-p="home"><span>Home</span></button>
+  <button data-p="you"><span>For you</span></button>
+</nav>
 
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <i class="bd" id="sheetBd" aria-hidden="true"></i>
@@ -41,8 +59,8 @@
 <dialog id="reader" aria-label="Reader">
   <div id="pages" tabindex="-1"></div>
   <div class="ctl head">
-    <button class="icon" data-close aria-label="Close reader"></button>
     <div class="what"><b id="rTitle"></b><span id="rChap"></span></div>
+    <button class="icon" data-close aria-label="Close reader"></button>
   </div>
   <div class="ctl foot">
     <div class="seek">

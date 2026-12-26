@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.0.8'; // raise with every update, and add a line to CHANGELOG.md
+const VERSION = '0.1.0'; // raise with every update, and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -9,6 +9,8 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>', check: '<path d="m5 12 5 5 9-10"/>',
   left: '<path d="M19 12H5M11 6l-6 6 6 6"/>', right: '<path d="M5 12h14M13 6l6 6-6 6"/>', scroll: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/>',
+  mark: '<path d="M6 4h12v17l-6-4.5L6 21z"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', you: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0"/>',
   out: '<path d="M7 17 17 7M9 7h8v8"/>',
   first: '<path d="m17 6-6 6 6 6M7 6v12"/>', last: '<path d="m7 6 6 6-6 6M17 6v12"/>',
 };
@@ -20,12 +22,17 @@ let lang = 'en'; // the language button (#langChip) is hidden until it gets a ne
 let query = '', page = 0, run = 0;
 
 let toastT;
-const toast = t => { const n = $('toast'); (document.querySelector('dialog#reader[open]') || document.querySelector('dialog[open]') || document.body).append(n); n.textContent = t; n.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => n.hidden = true, 3200); };
+const toast = (text, act, name = 'Undo') => {
+  const n = $('toast'); (document.querySelector('dialog#reader[open]') || document.querySelector('dialog[open]') || document.body).append(n);
+  const hide = () => { clearTimeout(toastT); n.hidden = true; refreshYou(); };
+  n.replaceChildren(el('span', {textContent: text}), ...(act ? [Object.assign(el('button', {textContent: name}), {onclick: () => { act(); hide(); }})] : []));
+  n.classList.toggle('act', !!act); n.hidden = false; clearTimeout(toastT); toastT = setTimeout(hide, act ? 5000 : 3200);
+};
 
 /* ---------- drawers: ✕, Esc, Back, tap outside and drag down all close ---------- */
 const openStack = [];
 const open = d => { if (d.open) return; d.showModal(); openStack.push(d); try { history.pushState({depth: openStack.length}, ''); } catch {} };
-const drop = depth => { while (openStack.length > depth) { const d = openStack.pop(); d.close(); if (d.id === 'reader') leaveReader(); } };
+const drop = depth => { while (openStack.length > depth) { const d = openStack.pop(); d.close(); if (d.id === 'reader') leaveReader(); } refreshYou(); };
 const shut = d => { if (!d.open) return; const depth = openStack.indexOf(d); history.back(); setTimeout(() => { if (openStack[depth] === d) drop(depth); }, 300); };
 try { history.replaceState(null, ''); } catch {} // a reload keeps the old drawer state
 addEventListener('popstate', e => drop(e.state?.depth || 0));
@@ -58,7 +65,62 @@ const chips = () => {
   $('langChip').replaceChildren(LANGS[lang], icon('down')); $('langChip').ariaLabel = 'Language: ' + LANGS[lang];
 };
 
-const card = m => { const b = el('button', {className: 'open'}, cover(m.cover), el('span', {textContent: m.title})); b.onclick = () => openManga(m); return el('div', {className: 'card'}, b); };
+const card = (m, s = src) => { const b = el('button', {className: 'open'}, cover(m.cover), el('span', {textContent: m.title})); b.onclick = () => openManga(m, s); return el('div', {className: 'card'}, b, markBtn(m, s)); };
+
+/* ---------- what is saved on this device ----------
+   readlist           [{src, id, title, cover}], newest first
+   at:<src>/<id>      where you are: {ch, n: chapter number, p: page, t: time, end: nothing left, title, cover}
+   read:<src>/<id>    numbers of the chapters you have read */
+let saved = store.get('readlist', []);
+const isSaved = (s, id) => saved.some(x => x.src === s.id && x.id === id);
+const keep = url => url?.startsWith('blob:') ? '' : url || ''; // the test page's covers only exist while it is open
+const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk').forEach(paintMark); };
+const paintMark = b => { const on = isSaved(b.from, b.manga.id); b.classList.toggle('on', on); b.ariaPressed = on; b.ariaLabel = (on ? 'Remove from readlist: ' : 'Add to readlist: ') + b.manga.title; b.closest('#saved .card')?.classList.toggle('gone', !on); };
+function markBtn(m, s) {
+  const b = el('button', {className: 'bmk', manga: m, from: s}, icon('mark'));
+  b.onclick = () => {
+    const l = store.get('readlist', []), i = l.findIndex(x => x.src === s.id && x.id === m.id); // read again: another tab may have changed it
+    if (i < 0) return setSaved([{src: s.id, id: m.id, title: m.title, cover: keep(m.cover)}, ...l]);
+    const [gone] = l.splice(i, 1); setSaved(l); // on For you it stays, faded, until the message is gone
+    toast('Removed from readlist.', () => { const now = store.get('readlist', []); if (!isSaved(s, m.id)) now.splice(i, 0, gone); setSaved(now); });
+  };
+  paintMark(b); return b;
+}
+const keysOf = kind => { const k = 'mr.' + kind + ':'; try { return Object.keys(localStorage).filter(x => x.startsWith(k)).map(x => x.slice(k.length)); } catch { return []; } };
+const fromKey = key => { const i = key.indexOf('/'), s = SOURCES.find(x => x.id === key.slice(0, i)); return s && {s, src: s.id, id: key.slice(i + 1)}; };
+
+/* ---------- For you: Continue reading and Readlist ---------- */
+const cardIn = x => { const c = card(x, x.s); if (!x.cover) x.s.manga(x.id).then(i => { x.cover = i.cover; c.querySelector('.cover').replaceWith(cover(i.cover)); }).catch(() => {}); return c; };
+function drawYou() {
+  const going = keysOf('at').map(k => ({...store.get('at:' + k, {}), ...fromKey(k)})).filter(x => x.s && x.title && !x.end).sort((a, b) => b.t - a.t).slice(0, 6);
+  $('goingBox').hidden = !going.length;
+  $('going').replaceChildren(...going.map(x => {
+    const c = cardIn(x), b = c.querySelector('.open'); b.append(el('small', {textContent: `${label({num: /^\d/.test(x.n) && x.n.length < 9 ? x.n : null})}${x.p ? ' · page ' + (x.p + 1) : ''}`}));
+    b.onclick = async () => { await openManga(x, x.s); if (cur.id === x.id && $('sheet').open) cur.go?.(); }; // straight to the page where you stopped
+    return c;
+  }));
+  const list = saved.map(x => ({...x, s: SOURCES.find(s => s.id === x.src)})).filter(x => x.s);
+  $('saved').replaceChildren(...list.map(cardIn));
+  if (!list.length) $('saved').append(say('Nothing saved yet. Tap the bookmark on a cover to add a manga.'));
+}
+const refreshYou = () => { if (page_ === 'you' && !openStack.length) drawYou(); };
+
+/* ---------- the two pages: Home and For you ---------- */
+let page_ = 'home'; const PAGES = {home: ['pgHome', 'Find a manga', 'home'], you: ['pgYou', 'For you', 'you']}, scrolls = {};
+function showPage(p) {
+  if (p === page_) return scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+  closeMenu(); scrolls[page_] = scrollY; page_ = p; paintPage();
+  if (p === 'you') drawYou();
+  try { history.replaceState(history.state, '', p === 'home' ? location.pathname + location.search : '#' + p); } catch {}
+  scrollTo({top: scrolls[p] || 0, behavior: 'instant'});
+}
+const paintPage = () => {
+  for (const [k, [id]] of Object.entries(PAGES)) $(id).hidden = k !== page_;
+  $('eyebrow').textContent = PAGES[page_][1];
+  for (const t of document.querySelectorAll('#tabbar button')) t.dataset.p === page_ ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current');
+};
+for (const t of document.querySelectorAll('#tabbar button')) { t.prepend(icon(PAGES[t.dataset.p][2])); t.onclick = () => showPage(t.dataset.p); }
+$('listMark').append(icon('mark')); $('goingMark').append(icon('book'));
 
 async function load(more = false) {
   const me = ++run, grid = $('grid');
@@ -136,13 +198,16 @@ $('langChip').onclick = () => openMenu($('langChip'), Object.entries(LANGS).map(
 /* ---------- manga drawer ---------- */
 let cur = null; // {src, lang, id, info, chapters}
 const siteName = u => { const h = new URL(u).hostname; return SOURCES.find(s => s.official && s.site === h)?.name || h.replace('www.', ''); };
+const readKey = c => String(c.num ?? c.id);
+const setRead = (...l) => { const k = 'read:' + cur.key; store.set(k, [...new Set([...store.get(k, []), ...l.map(readKey)])]); };
+const setAt = (c, p, end = false) => store.set('at:' + cur.key, {ch: c.id, n: readKey(c), p, t: Date.now(), ...(end && {end}), title: cur.info?.title || cur.title, cover: cur.cover});
 const label = c => c.num == null ? 'One-shot' : 'Chapter ' + c.num;
-async function openManga(m) {
-  const me = cur = {src, lang, id: m.id, key: src.id + '/' + m.id, info: null, chapters: null};
+async function openManga(m, s = src) {
+  const me = cur = {src: s, lang, id: m.id, key: s.id + '/' + m.id, title: m.title, cover: keep(m.cover), info: null, chapters: null};
   const body = $('sheetBody'), title = el('h2', {id: 'sheetTitle', textContent: m.title.replaceAll('&', '&\u200b')}), side = el('div', {}, title);
   const rest = el('div', {className: 'note', textContent: 'Loading chapters…'});
   $('sheetBd').style.backgroundImage = m.cover ? `url("${m.cover}")` : '';
-  body.replaceChildren(el('div', {className: 'info'}, cover(m.cover), side), rest); body.scrollTop = 0;
+  body.replaceChildren(el('div', {className: 'info'}, el('div', {className: 'pic'}, cover(m.cover), markBtn(m, s)), side), rest); body.scrollTop = 0;
   open($('sheet'));
   try {
     [me.info, me.all] = await Promise.all([me.src.manga(m.id), me.src.chapters(m.id, me.lang)]);
@@ -150,25 +215,48 @@ async function openManga(m) {
     if (cur === me) drawManga(side, rest);
   } catch {
     if (cur !== me) return;
-    const b = el('button', {textContent: 'Try again'}); b.onclick = () => openManga(m); rest.replaceChildren(`${me.src.name} is not responding.`, b);
+    const b = el('button', {textContent: 'Try again'}); b.onclick = () => openManga(m, s); rest.replaceChildren(`${me.src.name} is not responding.`, b);
   }
 }
 function drawManga(side, rest) {
-  const {info, chapters, all, key} = cur, last = store.get('at:' + key, null);
-  side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: cur.src.name + (cur.src.official ? ' · list by MangaDex' : '')}));
+  const me = cur, {info, chapters, all, key} = me, last = store.get('at:' + key, null), done = new Set(store.get('read:' + key, []));
+  const again = () => { if (cur === me && !R.open) drawManga(side, rest); }, top = $('sheetBody').scrollTop;
+  side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: me.src.name + (me.src.official ? ' · list by MangaDex' : '')}));
   rest.className = '';
   const desc = el('p', {className: 'desc', textContent: info.about}); desc.onclick = () => desc.classList.toggle('open');
-  if (!all.length) { rest.replaceChildren(desc, el('p', {className: 'note', textContent: cur.src.official ? `${cur.src.name} has no English chapters of this one right now.` : `No chapters to read in ${LANGS[cur.lang]} here.`})); return; }
-  const i = last ? chapters.findIndex(c => c.id === last.ch) : -1;
-  const go = el('button', {className: 'main', textContent: i >= 0 ? `Continue ${label(chapters[i]).toLowerCase()}` : 'Start reading'}); go.onclick = () => read(Math.max(i, 0), i >= 0 ? last.p : 0);
-  // The official site: the chapter you are at when it is there too, otherwise the first one it has
-  const site = (chapters[i]?.alt) || all.map(c => c.web || c.alt).find(Boolean);
-  const out = site && el('a', {className: 'button' + (chapters.length ? '' : ' main'), href: site, target: '_blank', rel: 'noopener noreferrer'}, 'Read on ' + siteName(site), icon('out'));
-  const rows = el('div'); rows.append(...all.map(c => {
-    if (c.web) return el('a', {className: 'row', href: c.web, target: '_blank', rel: 'noopener noreferrer'}, el('span', {}, el('b', {textContent: label(c) + (c.title ? ' · ' + c.title : '')}), el('small', {textContent: 'Opens on ' + siteName(c.web)})), icon('out'));
-    const n = chapters.indexOf(c);
-    const b = el('button', {className: 'row' + (c.closed ? ' dim' : '')}, el('span', {}, el('b', {textContent: label(c) + (c.title ? ' · ' + c.title : '')}), c.by ? el('small', {textContent: c.by}) : '')); b.onclick = () => read(n, 0); return b; }));
-  rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), desc, el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')})), rows);
+  if (!all.length) { rest.replaceChildren(desc, el('p', {className: 'note', textContent: me.src.official ? `${me.src.name} has no English chapters of this one right now.` : `No chapters to read in ${LANGS[me.lang]} here.`})); return; }
+  const pool = chapters.length ? chapters : all; // what you read here, or on the publisher's site when nothing opens in the app
+  let here = last && (all.find(c => c.id === last.ch) || all.find(c => readKey(c) === last.n)), page = last?.p || 0;
+  if (last?.end) { here = pool[pool.indexOf(here) + 1]; page = 0; } // everything was read: go on only if there is a newer chapter
+  const i = chapters.indexOf(here);
+  const go = btn(i >= 0 ? `Continue ${label(here).toLowerCase()}` : last?.end ? 'Read again' : 'Start reading', () => read(Math.max(i, 0), i >= 0 ? page : 0), 'main'); me.go = chapters.length ? go.onclick : null;
+  // On the publisher's site the app can't see how far you get, so the last chapter you opened is where you are
+  const opened = c => { if (chapters.length) setRead(c); else { if (here && here !== c) setRead(here); setAt(c, 0); } setTimeout(again, 300); };
+  const siteCh = [here, ...all].find(c => c && (c.web || c.alt)), site = siteCh && (siteCh.web || siteCh.alt); // the chapter you are at if it is there, otherwise the first one
+  const out = site && el('a', {className: 'button' + (chapters.length ? '' : ' main'), href: site, target: '_blank', rel: 'noopener noreferrer'}, (here && !chapters.length ? 'Continue on ' : 'Read on ') + siteName(site), icon('out'));
+  if (out && !chapters.length) out.onclick = () => opened(siteCh);
+  // The tick: mark a chapter as read or not read by hand
+  const tick = c => {
+    if (done.has(readKey(c))) { store.set('read:' + key, [...done].filter(x => x !== readKey(c))); if (last?.end) setAt(c, 0); return again(); }
+    const add = l => { setRead(...l); if (pool.includes(c) && (!here || all.indexOf(here) <= all.indexOf(c))) { const next = pool[pool.indexOf(c) + 1]; setAt(next || c, 0, !next); } again(); };
+    const early = all.slice(0, all.indexOf(c)).filter(x => !done.has(readKey(x)));
+    add([c]); if (early.length) toast(label(c) + ' marked as read.', () => { setRead(...early); again(); }, 'Earlier ones too');
+  };
+  let at = null; const rows = el('div', {}, ...all.map(c => {
+    const now = c === here, was = done.has(readKey(c));
+    const small = [now && 'You are here' + (page ? ' · page ' + (page + 1) : ''), c.web ? 'Opens on ' + siteName(c.web) : c.by].filter(Boolean).join(' · ');
+    const inside = [el('span', {}, el('b', {textContent: label(c) + (c.title ? ' · ' + c.title : '')}), small ? el('small', {textContent: small}) : ''), c.web ? icon('out') : ''];
+    const a = c.web ? el('a', {href: c.web, target: '_blank', rel: 'noopener noreferrer'}, ...inside) : el('button', {}, ...inside);
+    a.classList.add('ch'); a.onclick = c.web ? () => opened(c) : () => read(chapters.indexOf(c), now ? page : 0);
+    const t = el('button', {className: 'tick', ariaPressed: String(was), ariaLabel: label(c) + ' read'}, icon('check')); t.onclick = () => tick(c);
+    const row = el('div', {className: 'row' + (now ? ' now' : was ? ' was' : '')}, a, t);
+    if (now) { at = row; a.setAttribute('aria-current', 'true'); }
+    return row;
+  }));
+  const jumpTo = at && all.indexOf(here) > 4 && el('button', {className: 'chip'}, label(here), icon('down')); // a long list: straight to where you are
+  if (jumpTo) { jumpTo.ariaLabel = 'Go to ' + label(here).toLowerCase() + ' in the list'; jumpTo.onclick = () => at.scrollIntoView({block: 'center'}); }
+  rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), desc, el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')}), jumpTo || ''), rows);
+  $('sheetBody').scrollTop = top;
 }
 
 /* ---------- reader ---------- */
@@ -190,7 +278,7 @@ async function read(n, p) {
   if (!R.open) { R.classList.remove('quiet'); open(R); box.focus({preventScroll: true}); }
   layout(p);
 }
-function leaveReader() { reading++; box.replaceChildren(); slides = []; const [side, rest] = [document.querySelector('#sheetBody .info>div'), document.querySelector('#sheetBody').lastChild]; if (cur?.info && side) drawManga(side, rest); }
+function leaveReader() { reading++; box.replaceChildren(); slides = []; const [side, rest] = [document.querySelector('#sheetBody .info>div:last-child'), document.querySelector('#sheetBody').lastChild]; if (cur?.info && side) drawManga(side, rest); }
 
 function layout(p = at) {
   box.className = mode === 'scroll' ? 'scroll' : 'paged ' + mode;
@@ -219,7 +307,9 @@ function mark(i) {
   const s = slides[i]; at = Math.min(s.first, urls.length); fill(i);
   const from = Math.min(s.first + 1, urls.length), to = Math.min(s.last + 1, urls.length);
   $('pNow').textContent = (from === to ? from : from + '-' + to) + ' / ' + urls.length; $('seek').value = from;
-  store.set('at:' + cur.key, at >= urls.length && cur.chapters[ch + 1] && !cur.chapters[ch + 1].closed ? {ch: cur.chapters[ch + 1].id, p: 0} : {ch: cur.chapters[ch].id, p: Math.min(at, urls.length - 1)});
+  const c = cur.chapters[ch], next = cur.chapters[ch + 1], end = s.last >= urls.length - 1; // the last page counts as read
+  if (end) setRead(c);
+  if (end && next && !next.closed) setAt(next, 0); else setAt(c, Math.min(at, urls.length - 1), end && !next);
 }
 const nowSlide = () => {
   if (mode !== 'scroll') return Math.min(slides.length - 1, Math.round(Math.abs(box.scrollLeft) / box.clientWidth));
@@ -243,5 +333,55 @@ R.addEventListener('keydown', e => {
 let rz; addEventListener('resize', () => { if (!R.open) return; const p = at; clearTimeout(rz); rz = setTimeout(() => layout(p), 120); });
 
 $('ver').textContent = 'v' + VERSION;
-chips(); load();
+/* ---------- backup: readlist and reading progress as a short code, put back by merging ----------
+   MR1;r=<manga>,...;p=<manga>:<chapter>:<page>:<time>:<end>:<read chapters>,...   <manga> = source letter + short id; names and covers are looked up again */
+const CODE = 'MR1', LETTER = {mangadex: 'd', pepper: 'p', mangaplus: 's', kmanga: 'k', mangaup: 'u', alphamanga: 'a', namicomi: 'n'}, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const pack = id => UUID.test(id) ? btoa(String.fromCharCode(...id.replaceAll('-', '').match(/../g).map(h => parseInt(h, 16)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '') : id;
+const unpack = t => { if (t === 'pc') return t; try { const id = [...atob(t.replaceAll('-', '+').replaceAll('_', '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); return UUID.test(id) ? id : null; } catch { return null; } };
+const short = key => { const m = fromKey(key); return m && LETTER[m.src] ? LETTER[m.src] + pack(m.id) : null; };
+const long = t => { const src = Object.keys(LETTER).find(k => LETTER[k] === t[0]), id = src && unpack(t.slice(1)); return id ? src + '/' + id : null; };
+const ranges = l => { // 1,2,3,5 -> 1~3+5
+  const whole = l.filter(x => /^\d{1,6}$/.test(x) && String(+x) === x).map(Number).sort((a, b) => a - b), out = l.filter(x => !/^\d{1,6}$/.test(x) || String(+x) !== x).map(encodeURIComponent);
+  for (let i = 0; i < whole.length;) { let j = i; while (whole[j + 1] === whole[j] + 1) j++; out.push(j > i ? whole[i] + '~' + whole[j] : '' + whole[i]); i = j + 1; }
+  return out.join('+');
+};
+const unrange = t => t.split('+').filter(Boolean).flatMap(x => { const m = x.match(/^(\d{1,6})~(\d{1,6})$/); return m ? Array.from({length: Math.max(0, Math.min(+m[2] - +m[1] + 1, 5000))}, (_, i) => String(+m[1] + i)) : [decodeURIComponent(x)]; });
+function backupCode() {
+  const keys = [...new Set([...keysOf('at'), ...keysOf('read')])];
+  return [CODE, 'r=' + saved.map(x => short(x.src + '/' + x.id)).filter(Boolean).join(','), 'p=' + keys.map(k => {
+    const a = store.get('at:' + k, null), m = short(k); if (!m) return null;
+    return [m, ...(a?.n ? [encodeURIComponent(a.n), a.p, Math.round(a.t / 1000).toString(36), a.end ? 1 : ''] : ['', '', '', '']), ranges(store.get('read:' + k, []))].join(':');
+  }).filter(Boolean).join(',')].join(';');
+}
+function parseBackup(text) {
+  const [head, ...parts] = text.trim().split(';'); if (head !== CODE) return null;
+  try {
+    const f = Object.fromEntries(parts.map(x => [x.slice(0, 1), x.slice(2)])), list = k => (f[k] || '').split(',').filter(Boolean);
+    return {list: list('r').map(long).filter(Boolean), progress: list('p').map(x => { const [m, n, p, t, end, done = ''] = x.split(':'); return {key: long(m), at: n ? {n: decodeURIComponent(n), p: Math.max(0, parseInt(p) || 0), t: (parseInt(t, 36) || 0) * 1000, ...(end && {end: true})} : null, read: unrange(done)}; }).filter(x => x.key)};
+  } catch { return null; }
+}
+$('bkCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(backupCode()); toast('Backup code copied. Paste it somewhere safe, or into the other device.'); } catch { toast('Couldn’t copy the backup. Try again.'); }
+};
+$('bkRestore').onclick = async () => {
+  let text; try { text = await navigator.clipboard.readText(); } catch { return toast('Couldn’t read the clipboard. Allow pasting and try again.'); }
+  const b = parseBackup(text); if (!b) return toast('No backup found. Copy a backup first, then tap Restore.');
+  const have = new Set(saved.map(x => x.src + '/' + x.id)), add = b.list.filter(k => !have.has(k));
+  const newer = b.progress.filter(x => x.at && x.at.t > Math.floor((store.get('at:' + x.key, null)?.t || 0) / 1000) * 1000);
+  const need = [...new Set([...add, ...newer.map(x => x.key).filter(k => !store.get('at:' + k, null)?.title)])], info = {};
+  if (need.length) toast(`Restoring ${need.length} manga…`);
+  const jobs = [...need]; await Promise.all([1, 2, 3, 4].map(async () => { for (let k; k = jobs.shift();) { const m = fromKey(k); try { const i = await m.s.manga(m.id); info[k] = {title: i.title, cover: keep(i.cover)}; } catch {} } }));
+  const failed = need.filter(k => !info[k]).length; if (need.length && failed === need.length) return toast('Couldn’t load the manga. Check your connection and try again.');
+  const before = {}, put = (k, v) => { if (!(k in before)) before[k] = store.get(k, null); store.set(k, v); }; // merges, never deletes
+  const fresh = add.filter(k => info[k]).map(k => { const m = fromKey(k); return {src: m.src, id: m.id, ...info[k]}; });
+  if (fresh.length) { put('readlist', [...saved, ...fresh]); setSaved(store.get('readlist', [])); }
+  for (const x of b.progress) { const old = store.get('read:' + x.key, []), all = [...new Set([...old, ...x.read])]; if (all.length > old.length) put('read:' + x.key, all); }
+  for (const x of newer) { const old = store.get('at:' + x.key, null), i = info[x.key] || (old?.title && {title: old.title, cover: old.cover}); if (i) put('at:' + x.key, {...x.at, ...i}); }
+  drawYou();
+  if (!Object.keys(before).length) return toast('Nothing new in that backup.');
+  toast((fresh.length ? `Restored ${fresh.length} manga` : 'Backup restored') + (failed ? ` (${failed} couldn’t load).` : '.'), () => { for (const [k, v] of Object.entries(before)) v === null ? localStorage.removeItem('mr.' + k) : store.set(k, v); setSaved(store.get('readlist', [])); drawYou(); });
+};
+
+if (location.hash === '#you') { page_ = 'you'; drawYou(); }
+paintPage(); chips(); load();
 }
