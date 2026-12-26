@@ -135,8 +135,8 @@ dialog::backdrop{background:rgba(4,4,6,.45);-webkit-backdrop-filter:blur(10px);b
 .white .bd.in{opacity:.1}
 @keyframes rise{from{transform:translateY(60px);opacity:0}}
 .bar{position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:12px var(--rr) 4px var(--l);touch-action:none}
-/* Close button: the same in every drawer and as in Where to watch, a 40px circle in the bar's own corner, so it never lies on the content */
-button.x{display:grid;place-items:center;flex:none;width:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:rgba(var(--cloud),.12);box-shadow:none}
+/* Close button: the same in every drawer and the reader, 40px as in Where to watch but a rounded square, rounder than other buttons to go with the drawer's corners. It sits in the bar's own corner, so it never lies on the content */
+button.x{display:grid;place-items:center;flex:none;width:40px;min-height:40px;padding:0;border:0;border-radius:14px;background:rgba(var(--cloud),.12);box-shadow:none}
 .x svg{width:18px;height:18px;stroke-width:2.2}
 .x::before{content:"";position:absolute;inset:-2px} /* 44px to tap */
 .bar .x{position:absolute;top:4px;right:10px;z-index:1}
