@@ -7,7 +7,7 @@ const {mangadex, pepper} = ctx.S; await mkdir(out, {recursive: true});
 const save = async (url, name) => { const r = await fetch(url.startsWith('/') ? B + url : url, {headers: {'user-agent': 'manga-reader-test/0.1'}}); if (!r.ok) throw new Error(r.status + ' ' + url); await writeFile(`${out}/${name}`, Buffer.from(await r.arrayBuffer())); return 'sample/' + name; };
 const BJ = '9fca3c19-ac41-4ebf-8735-f4e3becc2b3e', data = {};
 {
-  const st = (await mangadex.check()).text, pop = (await mangadex.list('', 'en', 0)).items.filter(m => m.id !== BJ).slice(0, 23), manga = [], pages = {};
+  const st = (await mangadex.check()).text, pop = (await mangadex.list('', 'en', 0, 24)).items.filter(m => m.id !== BJ).slice(0, 23), manga = [], pages = {};
   for (const id of [BJ, ...pop.map(m => m.id)]) {
     const m = {id, ...await mangadex.manga(id)}, ch = await mangadex.chapters(id, 'en');
     m.cover = await save(m.cover, 'c-' + id.slice(0, 8) + '.jpg'); m.langs = ['en'];
