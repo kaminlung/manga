@@ -6,6 +6,7 @@
 //   has(id, lang)        -> true or false: are there really chapters to read, in the app or for an official source on its site (only for sources whose list can't be trusted)
 //   manga(id)            -> {title, author, about, facts, cover, dir}
 //   chapters(id, lang)   -> [{id, num, title, by, web}]  (web = opens on the publisher's own site; alt = also there)
+//   newest(id)           -> {n, web} or null: how many newer chapters are only on the page of the manga itself (optional)
 //   pages(chapterId, lang) -> [image address]
 // In the test page the same functions answer from sample/data.json (SAMPLE: <html data-sample> or ?sample).
 'use strict';
@@ -106,9 +107,9 @@ const official = (id, name, site, group) => ({...mangadex, id, name, site, group
   async list(q, lang, from, n, key) { return lang === 'en' ? mangadex.list.call(this, q, lang, from, n, key) : {items: [], total: 0}; },
 });
 
-// Its titles come from mangamillion.js, covers and descriptions from MangaDex. Only the page of a manga can be linked, not each chapter.
+// Its titles come from mangamillion.js, their chapters from millionchapters.js, covers and descriptions from MangaDex.
 const million = {
-  id: 'mangamillion', name: 'MANGA MILLION', site: 'mangamillion.shueisha.co.jp', official: true, whole: true, rows: mangadex.rows.slice(0, 1),
+  id: 'mangamillion', name: 'MANGA MILLION', site: 'mangamillion.shueisha.co.jp', official: true, ownList: true, rows: mangadex.rows.slice(0, 1),
   row: id => MILLION.find(m => m[0] === +id),
   async items(rows) {
     const ids = [...new Set(rows.map(m => m[3]).filter(Boolean))], p = new URLSearchParams({limit: 100});
@@ -119,7 +120,12 @@ const million = {
   async check() { return {ok: true, text: MILLION.length + ' manga listed'}; },
   async list(q, lang, from, n) { return lang === 'en' ? {items: await this.items(MILLION.slice(from, from + n)), total: MILLION.length} : {items: [], total: 0}; },
   async manga(id) { const [, , title, md, by] = this.row(id); return {...(md ? await mangadex.manga(md) : {author: by || '', about: '', facts: '', cover: '', dir: 'rtl'}), title}; },
-  async chapters(id, lang) { return lang === 'en' ? [{id: 'site', num: null, title: '', by: '', web: `https://${this.site}/en/title/${id}`, count: this.row(id)[1]}] : []; },
+  async chapters(id, lang) {
+    const out = [], chapter = n => out.push({id: String(n), num: String(out.length + 1), title: '', by: '', web: `https://${this.site}/en/title/${id}/chapter/${n}`});
+    if (lang === 'en') for (const run of MILLION_CH[id]?.[1].split(' ') || []) { const [, first, count = 1, step = 3] = run.match(/^(\d+)(?:\*(\d+))?(?:\/(-?\d+))?$/); for (let k = 0; k < count; k++) chapter(+first + k * step); }
+    return out;
+  },
+  newest(id) { const n = MILLION_CH[id]?.[0]; return n ? {n, web: `https://${this.site}/en/title/${id}`} : null; },
 };
 
 const SOURCES = [mangadex, pepper, million,

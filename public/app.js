@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.4.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.4.2'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -428,16 +428,11 @@ async function openManga(m, s = src) {
 function drawManga(side, rest) {
   const me = cur, {info, chapters, all, key} = me, last = store.get('at:' + key, null), done = new Set(store.get('read:' + key, []));
   const again = () => { if (cur === me && !R.open) drawManga(side, rest); }, top = $('sheetBody').scrollTop;
-  side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: me.src.name + (me.src.official && !me.src.whole ? ' · list by MangaDex' : '')}));
+  side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: me.src.name + (me.src.official && !me.src.ownList ? ' · list by MangaDex' : '')}));
   rest.className = ''; $('sheetBody').ariaBusy = 'false';
   const about = side.parentElement.querySelector('.about');
   if (!about.querySelector('.desc')) { const desc = el('p', {className: 'desc', textContent: info.about}); desc.onclick = () => desc.classList.toggle('open'); about.replaceChildren(desc); about.hidden = !info.about; } // drawn once, so an opened text stays open
   if (!all.length) { rest.replaceChildren(el('p', {className: 'note', textContent: me.src.official ? `${me.src.name} has no English chapters of this one right now.` : `No chapters to read in ${LANGS[me.lang]} here.`})); return; }
-  if (me.src.whole) { // only the page of the manga is known, not its chapters
-    const [c] = all, out = el('a', {className: 'button main', href: c.web, target: '_blank', rel: 'noopener noreferrer'}, 'Read on ' + me.src.name, icon('out'));
-    rest.replaceChildren(el('div', {className: 'go'}, out), el('p', {className: 'note', textContent: c.count === 1 ? `1 free chapter on ${me.src.name}.` : `${c.count ? c.count + ' free' : 'Free'} chapters on ${me.src.name}. For most manga that is only the start of the story.`}));
-    return;
-  }
   const pool = chapters.length ? chapters : all; // what you read here, or on the publisher's site when nothing opens in the app
   let here = last && (all.find(c => c.id === last.ch) || all.find(c => readKey(c) === last.n)), page = last?.p || 0;
   if (last?.end) { here = pool[pool.indexOf(here) + 1]; page = 0; } // everything was read: go on only if there is a newer chapter
@@ -471,6 +466,8 @@ function drawManga(side, rest) {
   if (jumpTo) { jumpTo.ariaLabel = 'Go to ' + label(here).toLowerCase() + ' in the list'; jumpTo.onclick = () => at.scrollIntoView({block: 'center'}); }
   rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')}), jumpTo || ''), lack, rows);
   if (me.src === mangadex && chapters.length) partsOf(me.id).then(p => { if (lacks(p)) { lack.textContent = `Not complete: ${count(p)} open in the app. Missing: ${p.missing}.`; lack.hidden = false; } }, () => {});
+  const newest = me.src.newest?.(me.id); // these change all the time, so they can't be in the list
+  if (newest) rows.append(el('div', {className: 'row'}, el('a', {className: 'ch', href: newest.web, target: '_blank', rel: 'noopener noreferrer'}, el('span', {}, el('b', {textContent: 'Newest chapters'}), el('small', {textContent: `${newest.n} more on the page at ${me.src.name}`})), icon('out'))));
   $('sheetBody').scrollTop = top;
 }
 
