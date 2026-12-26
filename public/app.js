@@ -21,7 +21,7 @@ const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('mr.' + 
 
 let src = SOURCES.find(s => s.id === store.get('src')) || SOURCES[0];
 let lang = 'en'; // the language button (#langChip) is hidden until it gets a new place; then read store 'lang' again
-let query = '', page = 0, run = 0, stale = false;
+let query = '', run = 0, stale = false;
 
 let toastT;
 const toast = (text, act, name = 'Undo') => {
@@ -224,34 +224,98 @@ const paintPage = () => {
 for (const t of document.querySelectorAll('#tabbar button')) { t.prepend(icon(PAGES[t.dataset.p][2])); t.onclick = () => showPage(t.dataset.p); }
 $('listMark').append(icon('mark')); $('goingMark').append(icon('book'));
 
-async function load(more = false) {
+/* ---------- the list on Home: numbered pages, with the same pager as Browse in Where to watch ----------
+   A page is 8 rows on phones, 9 on tablets, 6 on a computer. Some listed manga turn out to have nothing to read and are left out, so page 5 does not start at a fixed place:
+   `starts` remembers where each page begins in the source's list. A page you jump to starts at an estimate, and going back from there fills up backwards. */
+let S; // the open list: {from: source, size, step: listed manga needed for a full page, total, pages, page, starts, kept: pages by their start}
+const pageSize = () => matchMedia('(min-width:600px)').matches ? 36 : 24; // both fill whole rows of 3, 4 and 6, so turning a tablet leaves no gap either
+// `size` readable manga from place `at` on, or with `back` the ones just before it. show(items so far) is called as they become known.
+async function collect(L, at, back, asks, show = () => {}) {
+  let out = [], start = at, end = at;
+  while (out.length < L.size && (back ? start > 0 : end < L.total)) {
+    const need = L.size - out.length, n = Math.min(100, Math.ceil(need * L.step / L.size), back ? start : MAX_LIST - end), from = back ? start - n : end;
+    if (n < 1) break;
+    const d = await L.from.list('', lang, from, n); if (L !== S) return;
+    L.total = Math.min(d.total, MAX_LIST, L.cut); const list = d.items; if (!list.length) break;
+    const ok = list.map(() => !L.from.has || null), order = [...list.keys()]; if (back) order.reverse();
+    // what is certain: in order, up to the first one still being checked, and never more than fits
+    const sure = () => { const got = []; let used = 0; for (const i of order) { if (ok[i] === null || got.length === need) break; used++; if (ok[i]) got.push(list[i]); } return {got, used}; };
+    const todo = order.values(), has = i => L.from.has(list[i].id, lang);
+    const ask = async () => { for (const i of todo) { ok[i] = await has(i).catch(() => has(i)).catch(() => true); if (L !== S) return; const now = sure(); if (!back) show([...out, ...now.got]); if (now.got.length === need) return; } };
+    if (L.from.has) await Promise.all(Array.from({length: asks}, ask));
+    if (L !== S) return;
+    const {got, used} = sure(); if (back) { out = [...got.reverse(), ...out]; start -= used; } else { out = [...out, ...got]; end += used; show(out); }
+  }
+  return {items: out, start, end};
+}
+const forward = (L, at, asks, show) => {
+  if (!L.kept.has(at)) { const p = collect(L, at, false, asks, show); L.kept.set(at, p); p.catch(() => L.kept.delete(at)); }
+  return L.kept.get(at);
+};
+function newList() { S = {from: src, size: pageSize(), total: MAX_LIST, cut: MAX_LIST, pages: 0, page: 0, starts: {1: 0}, kept: new Map()}; S.step = Math.round(S.size / (src.rate || 1)); }
+const greys = n => Array.from({length: n}, () => el('div', {className: 'card wait'}, el('i', {className: 'cover sk'})));
+const homeCard = (m, s) => tags(card(m, s), m, s);
+async function load(p = 1, fresh = true) {
   const me = ++run, grid = $('grid');
-  if (!more) { page = 0; grid.replaceChildren(); }
-  const wait = n => { const now = [...grid.querySelectorAll('.wait')]; while (now.length > n) now.pop().remove(); for (let i = now.length; i < n; i++) grid.append(el('div', {className: 'card wait'}, el('i', {className: 'cover sk'}))); };
-  wait(9);
-  $('listIcon').replaceChildren(icon('flame')); $('listTitle').textContent = 'Popular on ' + src.name; $('more').hidden = true;
+  if (fresh) {
+    newList(); grid.replaceChildren(...greys(S.size)); grid.classList.remove('loading'); $('pager').replaceChildren();
+    $('listIcon').replaceChildren(icon('flame')); $('listTitle').textContent = 'Popular on ' + src.name;
+  } else {
+    grid.classList.add('loading'); // the old page stays, faded, until the new one is complete
+    if (S.size !== pageSize()) { const old = S; newList(); p = p > 1 ? Math.floor((p - 1) * old.size / S.size) + 1 : 1; Object.assign(S, {total: old.total, cut: old.cut, page: p}); }
+  }
+  const L = S, mine = () => me === run && L === S;
+  // On the first page every card takes a grey place as soon as it and those before it are known, so nothing moves
+  let shown = 0; const show = items => { if (!fresh || !mine()) return; for (; shown < items.length; shown++) grid.querySelector('.wait')?.replaceWith(homeCard(items[shown], L.from)); };
   try {
-    const d = await src.list('', lang, page); if (me !== run) return;
-    // Only titles with chapters to read. Each card takes the first grey place as soon as it and those before it are known, so nothing moves.
-    const list = d.items, from = src, ok = list.map(() => !from.has || null); let shown = 0, next = 0;
-    const show = () => {
-      for (; shown < list.length && ok[shown] !== null; shown++) if (ok[shown]) { const c = tags(card(list[shown], from), list[shown], from), place = grid.querySelector('.wait'); place ? place.replaceWith(c) : grid.append(c); }
-      wait(Math.min(9, list.length - shown));
-    };
-    show();
-    const ask = async () => { while (me === run && next < list.length) { const i = next++; ok[i] = await from.has(list[i].id, lang).catch(() => from.has(list[i].id, lang)).catch(() => true); if (me === run) show(); } };
-    if (from.has) await Promise.all([ask(), ask(), ask(), ask()]);
-    if (me !== run) return;
-    $('more').hidden = !d.more;
-    if (!grid.children.length && d.more) { page++; return load(true); }
-    if (!grid.children.length) { const o = SOURCES.find(s => s !== src && !s.official); grid.replaceChildren(say(`${src.name} has nothing in ${LANGS[lang]}${sample}.`, btn('Try ' + o.name, () => setSource(o)))); }
+    let d; const back = L.from.has && L.starts[p] == null && (p === L.pages || L.starts[p + 1] != null);
+    if (back) d = await collect(L, p === L.pages ? L.total : L.starts[p + 1], true, 4);
+    else {
+      if (L.starts[p] == null) { let q = p; while (L.starts[q] == null) q--; L.starts[p] = Math.max(0, Math.min(L.starts[q] + (p - q) * L.step, L.total - 1)); }
+      d = await forward(L, L.starts[p], 4, show);
+    }
+    if (!mine() || !d) return;
+    if (!d.items.length && p > 1) { L.cut = L.total = L.starts[p]; L.pages = p - 1; delete L.starts[p]; return load(p - 1, false); } // the last few listed manga had nothing to read
+    L.page = p; L.starts[p] = d.start; L.starts[p + 1] = d.end; L.kept.set(d.start, Promise.resolve(d));
+    if (!L.pages || !back && p > L.pages - 8) L.pages = p + Math.ceil((L.total - d.end) / L.step); // near the end the number of pages is exact
+    if (fresh) { show(d.items); for (const w of grid.querySelectorAll('.wait')) w.remove(); } else grid.replaceChildren(...d.items.map(m => homeCard(m, L.from)));
+    grid.classList.remove('loading'); renderPager(p, L.pages, $('pager'), goPage);
+    if (!d.items.length) { const o = SOURCES.find(s => s !== src && !s.official); return grid.replaceChildren(say(`${src.name} has nothing in ${LANGS[lang]}${sample}.`, btn('Try ' + o.name, () => setSource(o)))); }
+    if (p < L.pages) forward(L, d.end, 2).catch(() => {}); // the next page, quietly, so Next is quick
   } catch {
-    if (me !== run) return;
-    wait(0);
-    if (more) { page--; $('more').hidden = false; toast(src.name + ' is not responding.'); } else grid.replaceChildren(say(`${src.name} is not responding.`, btn('Try again', () => load())));
+    if (!mine()) return;
+    grid.classList.remove('loading');
+    if (fresh) return grid.replaceChildren(say(`${src.name} is not responding.`, btn('Try again', () => load())));
+    if (L.page) renderPager(L.page, L.pages, $('pager'), goPage); toast(src.name + ' is not responding.');
   }
 }
-$('more').onclick = () => { page++; load(true); };
+const goPage = p => { load(p, false); if ($('listHead').getBoundingClientRect().top < 0) $('listHead').scrollIntoView({block: 'start'}); };
+
+// Always 7 places on a computer: 1 2 3 … 98 99 100
+function pageSlots(p, n) {
+  if (n <= 7) return Array.from({length: n}, (_, i) => i + 1);
+  const end = [n - 2, n - 1, n];
+  if (p <= 3 || p >= n - 2) return [1, 2, 3, '…', ...end];
+  if (p === 4) return [1, 2, 3, 4, '…', n - 1, n];
+  if (p === n - 3) return [1, 2, '…', p, ...end];
+  return [1, 2, '…', p, '…', n - 1, n];
+}
+// Phones and tablets: Previous, a page box you can type in, Next. From 1024px: the numbers with arrows.
+function renderPager(p, n, into, go) {
+  into.replaceChildren(); if (n <= 1) return;
+  const nav = (to, name, ...kids) => { const b = el('button', {className: 'pg', ariaLabel: name, disabled: to < 1 || to > n}, ...kids); b.onclick = () => go(to); return b; };
+  const input = el('input', {type: 'text', inputMode: 'numeric', pattern: '[0-9]*', value: p, autocomplete: 'off', ariaLabel: 'Page number, of ' + n});
+  const fit = () => { input.style.width = Math.max(1, input.value.length) + .6 + 'ch'; }; fit(); input.oninput = fit; // as wide as what is typed, so "4 / 36" stays centred
+  input.onfocus = () => input.select();
+  input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } };
+  input.onchange = () => { const v = parseInt(input.value.replace(/\D/g, ''), 10), to = v ? Math.min(n, v) : p; input.value = to; fit(); if (to !== p) go(to); }; // nothing sensible typed: stay here
+  into.append(
+    el('div', {className: 'pmobile'}, nav(p - 1, 'Previous page', 'Previous'), el('label', {className: 'pjump'}, input, el('span', {textContent: '/ ' + n})), nav(p + 1, 'Next page', 'Next')),
+    el('div', {className: 'pdesktop'}, nav(p - 1, 'Previous page', icon('prev')), ...pageSlots(p, n).map(k => {
+      if (k === '…') return el('span', {textContent: k});
+      const b = nav(k, 'Page ' + k, String(k)); if (k === p) { b.classList.add('on'); b.setAttribute('aria-current', 'page'); b.onclick = null; } return b;
+    }), nav(p + 1, 'Next page', icon('next'))));
+}
 
 /* ---------- search: every source at once, like Where to watch. The list takes the place of the home list ---------- */
 let typeT, finding = 0;
