@@ -106,7 +106,23 @@ button.icon{display:grid;place-items:center;flex:none;width:44px;padding:0}
 .sh{max-width:100%;border-radius:var(--r)}
 .note{grid-column:1/-1;padding:24px 0;color:var(--mut)}
 .note button{display:block;margin-top:14px;color:var(--fg)}
-.wide{display:block;width:100%;margin-top:24px}
+.grid.loading{opacity:.35}
+#grid{transition:opacity .2s}
+#listHead{scroll-margin-top:calc(var(--clear) + 12px)}
+/* Page numbers under the list, as on Browse in Where to watch */
+.pager{margin:24px 0 4px}
+.pmobile{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pager .pg{min-height:40px;padding:0 14px;font-size:.95rem;font-weight:400}
+.pmobile .pg{min-width:96px}
+.pjump{display:flex;flex:none;align-items:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);box-shadow:inset 0 1px 0 var(--shine);color:var(--mut);white-space:nowrap}
+.pjump:focus-within{border-color:var(--fg)}
+.pjump input{flex:none;padding:0;border:0;background:none;color:var(--fg);font-size:16px;font-weight:600;text-align:center;outline:none}
+.pdesktop{display:none;align-items:center;justify-content:center;gap:6px}
+.pdesktop .pg{display:grid;place-items:center;min-width:40px;padding:0 6px;font-size:.9rem}
+.pdesktop .pg.on{font-weight:600}
+.pdesktop .pg svg{width:18px;height:18px}
+.pdesktop span{width:28px;text-align:center;color:var(--mut)}
+@media(min-width:1024px){.pmobile{display:none}.pdesktop{display:flex}}
 
 dialog{border:0;padding:0;color:var(--fg);background:var(--sheet);max-width:none;max-height:none}
 dialog:focus{outline:none}
@@ -235,5 +251,6 @@ body>#toast{margin-bottom:68px}
 .info{column-gap:16px}.info h2{font-size:1.5rem}.info{grid-template-rows:auto auto 1fr}.info .pic{grid-row:1/span 3}.about{grid-column:2;grid-row:2;margin-top:12px}.info .save{grid-row:3}.desc{-webkit-line-clamp:5}}
 @media(min-width:900px){#going .card:nth-child(n+4){display:block}.grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:600px){h1{font-size:2.3rem}main{padding-top:calc(env(safe-area-inset-top) + max(20px,5vh))}}
+@media(max-width:340px){.pmobile{gap:6px}.pmobile .pg{min-width:84px;padding:0 10px}.pjump{padding:0 10px}}
 @media(max-width:360px){.chiplabel{gap:6px;white-space:nowrap}.chip{gap:2px;padding:0 5px 0 8px;font-size:.82rem}.seg svg{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
