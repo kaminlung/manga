@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.3.6'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.4.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -127,6 +127,37 @@ function toggleSaved(m, s) {
 const keysOf = kind => { const k = 'mr.' + kind + ':'; try { return Object.keys(localStorage).filter(x => x.startsWith(k)).map(x => x.slice(k.length)); } catch { return []; } };
 const fromKey = key => { const i = key.indexOf('/'), s = SOURCES.find(x => x.id === key.slice(0, i)); return s && {s, src: s.id, id: key.slice(i + 1)}; };
 
+/* ---------- where a manga opens, and whether all its chapters are in the app ---------- */
+const DAY = 864e5, asked = new Map(); let busy = 0; const waiting = [];
+const partsOf = id => { // {have, of, missing, none}; kept for a day, two questions at a time to stay within what MangaDex allows
+  const old = store.get('parts', {})[id]; if (old && Date.now() - old.t < DAY) return Promise.resolve(old);
+  if (!asked.has(id)) asked.set(id, new Promise((yes, no) => {
+    const go = async () => {
+      busy++;
+      try { const p = {...await getJSON('/api/md/parts/' + id), t: Date.now()}, all = Object.entries(store.get('parts', {})).filter(([, x]) => p.t - x.t < DAY); store.set('parts', {...Object.fromEntries(all), [id]: p}); yes(p); }
+      catch (e) { no(e); } finally { asked.delete(id); busy--; waiting.shift()?.(); }
+    };
+    busy < 2 ? go() : waiting.push(go);
+  }));
+  return asked.get(id);
+};
+const lacks = p => p.of - p.have > 2; // one or two missing numbers are mostly just a different way of counting
+const count = p => `${p.have} of ${p.of} chapters`;
+const near = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); e.target.ask(); } }, {rootMargin: '300px'});
+function tags(c, m, s, where) { // the small lines under a title. where: also say if it opens in the app or outside
+  const b = c.querySelector('.open'), line = (ic, text) => el('small', {className: 'at'}, icon(ic), el('i', {textContent: text}));
+  let at = where && b.appendChild(s.official ? line('out', s.name) : line('book', 'In the app'));
+  if (s !== mangadex) return c;
+  c.ask = async () => {
+    try {
+      const p = await partsOf(m.id);
+      if (lacks(p)) b.append(el('small', {className: 'few', textContent: `${p.have} of ${p.of} ch.`, ariaLabel: count(p)}));
+      if (p.none && at) { const w = await whereIs({id: m.id}), site = w.src?.name || w.hosts[0]?.replace('www.', ''); at.replaceWith(site ? line('out', site) : line('x', 'No chapters')); }
+    } catch {} // no answer: no mark
+  };
+  near.observe(c); return c;
+}
+
 /* ---------- For you: Continue reading and Readlist ---------- */
 const cardIn = x => { const c = card(x, x.s); if (!x.cover) x.s.manga(x.id).then(i => { x.cover = i.cover; c.querySelector('.cover').replaceWith(cover(i.cover)); }).catch(() => {}); return c; };
 const resume = async (m, s) => { await openManga(m, s); if (cur.id === m.id && $('sheet').open) cur.go?.(); }; // straight to the page where you stopped
@@ -171,7 +202,7 @@ function drawYou() {
     return c;
   }));
   const list = saved.map(x => ({...x, s: SOURCES.find(s => s.id === x.src)})).filter(x => x.s);
-  $('saved').replaceChildren(...list.map(cardIn));
+  $('saved').replaceChildren(...list.map(x => tags(cardIn(x), x, x.s, true)));
   if (!list.length) $('saved').append(say('Nothing saved yet. Tap the bookmark on a cover to add a manga.'));
 }
 const refreshYou = () => { if (page_ === 'you' && !openStack.length) drawYou(); };
@@ -204,7 +235,7 @@ async function load(more = false) {
     // Only titles with chapters to read. Each card takes the first grey place as soon as it and those before it are known, so nothing moves.
     const list = d.items, from = src, ok = list.map(() => !from.has || null); let shown = 0, next = 0;
     const show = () => {
-      for (; shown < list.length && ok[shown] !== null; shown++) if (ok[shown]) { const c = card(list[shown]), place = grid.querySelector('.wait'); place ? place.replaceWith(c) : grid.append(c); }
+      for (; shown < list.length && ok[shown] !== null; shown++) if (ok[shown]) { const c = tags(card(list[shown], from), list[shown], from), place = grid.querySelector('.wait'); place ? place.replaceWith(c) : grid.append(c); }
       wait(Math.min(9, list.length - shown));
     };
     show();
@@ -233,6 +264,7 @@ const hit = (m, w) => {
   const use = () => { if (w.src && w.src !== src) { src = w.src; store.set('src', src.id); chips(); stale = true; } };
   b.onclick = () => { use(); openManga(m, w.src || mangadex); };
   if (w.src) hold(b, () => actions(m, w.src, use));
+  if (w.src === mangadex) partsOf(m.id).then(p => { if (lacks(p)) b.querySelector('.where').textContent = 'In the app · ' + count(p); }, () => {});
   return b;
 };
 async function find() {
@@ -370,9 +402,11 @@ function drawManga(side, rest) {
     if (now) { at = row; a.setAttribute('aria-current', 'true'); }
     return row;
   }));
+  const lack = el('p', {className: 'lack', hidden: true});
   const jumpTo = at && all.indexOf(here) > 4 && el('button', {className: 'chip'}, label(here), icon('down')); // a long list: straight to where you are
   if (jumpTo) { jumpTo.ariaLabel = 'Go to ' + label(here).toLowerCase() + ' in the list'; jumpTo.onclick = () => at.scrollIntoView({block: 'center'}); }
-  rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')}), jumpTo || ''), rows);
+  rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')}), jumpTo || ''), lack, rows);
+  if (me.src === mangadex && chapters.length) partsOf(me.id).then(p => { if (lacks(p)) { lack.textContent = `Not complete: ${count(p)} open in the app. Missing: ${p.missing}.`; lack.hidden = false; } }, () => {});
   $('sheetBody').scrollTop = top;
 }
 

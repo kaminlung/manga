@@ -2,6 +2,11 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.4.1 (2026-12-26)
+- The readlist says under each manga where it opens: "In the app", or the name of the site with an arrow. Why: "on readlist i want to show what mangas are readable in app and what outside".
+- MangaDex manga with missing chapters say how many there are, for example "17 of 125 ch.": on Home, in search and on the readlist. The manga drawer also lists which ones are missing. Why: "lot of mangadex manga are not complete can this be somehow marked too?"
+- Claude's notes: "not complete" was read as chapters missing in the app, not as a series that is still running. The total is the highest chapter MangaDex knows in any language. One or two missing numbers, or a running series less than 10 chapters behind, get no mark, because that is mostly a different way of counting or a translation about to follow.
+
 ## v0.3.6 (2026-12-26)
 - The close button is a rounded square instead of a circle, in the drawers and the reader. Its corners (14px) are rounder than those of other buttons (10px), close to the drawer's own (16px). Why: "make the close button on drawer square so it fits the style. add more radii to match drawer". Claude's note: 14px is Claude's choice.
 
