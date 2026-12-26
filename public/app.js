@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.3.4'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.3.5'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -33,21 +33,53 @@ const toast = (text, act, name = 'Undo') => {
 
 /* ---------- drawers: ✕, Esc, Back, tap outside and drag down all close ---------- */
 const openStack = [];
-const open = d => { if (d.open) return; d.showModal(); d.focus({preventScroll: true}); /* no focus ring on the close button */ openStack.push(d); try { history.pushState({depth: openStack.length}, ''); } catch {} };
-const drop = depth => { while (openStack.length > depth) { const d = openStack.pop(); d.close(); if (d.id === 'reader') leaveReader(); } refreshYou(); if (picked && !$('acts').open) { const go = picked; picked = null; go(); } };
-const shut = d => { if (!d.open) return; const depth = openStack.indexOf(d); history.back(); setTimeout(() => { if (openStack[depth] === d) drop(depth); }, 300); };
+const open = d => { if (d.sliding) d.sliding(); if (d.open) return; d.showModal(); d.focus({preventScroll: true}); /* no focus ring on the close button */ openStack.push(d); try { history.pushState({depth: openStack.length}, ''); } catch {} };
+const drop = depth => {
+  while (openStack.length > depth) { const d = openStack.pop(); if (d.id === 'reader') { d.close(); leaveReader(); } else slideClose(d); }
+  refreshYou();
+};
+// Every way of closing a drawer slides it down first, from wherever the finger left it
+function slideClose(d) {
+  let t = 0;
+  const done = () => { clearTimeout(t); d.sliding = null; d.style.transition = d.style.transform = ''; d.close(); refreshYou(); if (picked && d.id === 'acts') { const go = picked; picked = null; go(); } };
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return done();
+  d.sliding = done; d.style.transition = 'transform .25s cubic-bezier(.4,0,1,1)'; d.style.transform = `translateY(${innerHeight}px)`;
+  t = setTimeout(done, 250);
+}
+/* The same drag as in Where to watch: a finger moving down from the upper 150px of a drawer, or from anywhere while its content is at the top, moves the drawer.
+   It closes after 20% of its height or a quick flick, otherwise it springs back. With a mouse there is no drag. */
+function dragClose(d, scroller) {
+  let y0 = null, mode, high, outside, top0, lastY, lastT, speed, by; // speed: px per ms, down is positive
+  d.addEventListener('touchstart', e => {
+    y0 = null; if (d.sliding || e.touches.length !== 1 || e.target.closest('.x')) return;
+    const r = d.getBoundingClientRect(), t = e.touches[0];
+    y0 = lastY = t.clientY; lastT = e.timeStamp; speed = by = 0; mode = null; top0 = scroller.scrollTop; high = y0 - r.top < 150;
+    outside = y0 < r.top || t.clientX < r.left || t.clientX > r.right;
+  }, {passive: true});
+  d.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    if (outside) return e.preventDefault(); // never scroll the page behind
+    const y = e.touches[0].clientY, dy = y - y0;
+    if (e.timeStamp > lastT) { speed = .6 * (y - lastY) / (e.timeStamp - lastT) + .4 * speed; lastY = y; lastT = e.timeStamp; }
+    if (!mode && Math.abs(dy) > 4) { mode = dy > 0 && (high || top0 <= 0) ? 'drag' : 'scroll'; if (mode === 'drag') d.style.transition = 'none'; }
+    if (mode === 'drag') { e.preventDefault(); by = Math.max(0, dy); d.style.transform = `translateY(${by}px)`; }
+    else if (mode === 'scroll' && scroller.scrollHeight <= scroller.clientHeight + 1) e.preventDefault(); // nothing to scroll
+  }, {passive: false});
+  const end = (e, may) => {
+    if (y0 == null) return; y0 = null; if (mode !== 'drag') return;
+    d.style.transition = '';
+    if (may && (by > d.offsetHeight * .2 || speed > .25 && e.timeStamp - lastT < 150)) shut(d); else d.style.transform = '';
+  };
+  d.addEventListener('touchend', e => end(e, true)); d.addEventListener('touchcancel', e => end(e, false));
+}
+const shut = d => { if (!d.open || d.sliding) return; const depth = openStack.indexOf(d); history.back(); setTimeout(() => { if (openStack[depth] === d) drop(depth); }, 300); };
 try { history.replaceState(null, ''); } catch {} // a reload keeps the old drawer state
 addEventListener('popstate', e => drop(e.state?.depth || 0));
 for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('cancel', e => { e.preventDefault(); shut(d); });
   d.addEventListener('click', e => { if (e.target === d && d.id !== 'reader') shut(d); });
   const x = d.querySelector('[data-close]'); x.append(icon('x')); x.onclick = () => shut(d);
-  const bar = d.querySelector('.bar'); if (!bar) continue;
-  let y0 = null;
-  bar.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; bar.setPointerCapture(e.pointerId); });
-  bar.addEventListener('pointermove', e => { if (y0 != null) d.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; });
-  const end = e => { if (y0 == null) return; const far = e.clientY - y0; y0 = null; d.style.transform = ''; if (far > 100) shut(d); };
-  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  if (d.classList.contains('drawer')) dragClose(d, d.querySelector('.body'));
 }
 
 /* ---------- black and white switch ---------- */
@@ -272,32 +304,42 @@ const readKey = c => String(c.num ?? c.id);
 const setRead = (...l) => { const k = 'read:' + cur.key; store.set(k, [...new Set([...store.get(k, []), ...l.map(readKey)])]); };
 const setAt = (c, p, end = false) => store.set('at:' + cur.key, {ch: c.id, n: readKey(c), p, t: Date.now(), ...(end && {end}), title: cur.info?.title || cur.title, cover: cur.cover});
 const label = c => c.num == null ? 'One-shot' : 'Chapter ' + c.num;
+const sh = style => { const n = el('div', {className: 'sk sh'}); n.style.cssText = style; return n; }; // one shimmering block
+function glow(url) { // the cover behind the drawer fades in once it has loaded
+  const bd = $('sheetBd'), img = new Image(); bd.classList.remove('in'); bd.style.backgroundImage = '';
+  if (!url) return;
+  const me = cur; img.onload = () => { if (cur === me) { bd.style.backgroundImage = `url("${url}")`; bd.classList.add('in'); } }; img.src = url;
+}
 async function openManga(m, s = src) {
   const me = cur = {src: s, lang, id: m.id, key: s.id + '/' + m.id, title: m.title, cover: keep(m.cover), info: null, chapters: null};
   const body = $('sheetBody'), title = el('h2', {id: 'sheetTitle', textContent: m.title.replaceAll('&', '&\u200b')}), side = el('div', {className: 'side'}, title);
-  const rest = el('div', {className: 'note', textContent: 'Loading chapters…'});
-  $('sheetBd').style.backgroundImage = m.cover ? `url("${m.cover}")` : '';
-  body.replaceChildren(el('div', {className: 'info'}, el('div', {className: 'pic'}, cover(m.cover)), side, saveBtn(m, s)), rest); body.scrollTop = 0;
+  const rest = el('div', {}, sh('height:44px;margin:16px 0 24px'), sh('width:45%;height:20px;margin-bottom:16px'), ...Array.from({length: 6}, () => sh('height:44px;margin-bottom:16px')));
+  const about = el('div', {className: 'about'}, sh('height:14px;margin:4px 0 9px'), sh('height:14px;width:85%'));
+  side.append(...[80, 60, 45].map(w => sh(`height:14px;width:${w}%;margin-top:10px`))); // grey shimmering blocks in the same places, so nothing jumps when the answer arrives
+  body.ariaBusy = 'true'; glow(m.cover);
+  body.replaceChildren(el('div', {className: 'info'}, el('div', {className: 'pic'}, cover(m.cover)), side, saveBtn(m, s), about), rest); body.scrollTop = 0;
   open($('sheet'));
   try {
     [me.info, me.all] = await Promise.all([me.src.manga(m.id), me.src.chapters(m.id, me.lang)]);
     me.chapters = me.all.filter(c => !c.web);
-    if (cur === me) drawManga(side, rest);
+    if (cur === me) { drawManga(side, rest); rest.classList.add('fresh'); }
   } catch {
     if (cur !== me) return;
-    const b = el('button', {textContent: 'Try again'}); b.onclick = () => openManga(m, s); rest.replaceChildren(`${me.src.name} is not responding.`, b);
+    body.ariaBusy = 'false';
+    const b = el('button', {textContent: 'Try again'}); b.onclick = () => openManga(m, s); side.replaceChildren(title); about.remove(); rest.className = 'note'; rest.replaceChildren(`${me.src.name} is not responding.`, b);
   }
 }
 function drawManga(side, rest) {
   const me = cur, {info, chapters, all, key} = me, last = store.get('at:' + key, null), done = new Set(store.get('read:' + key, []));
   const again = () => { if (cur === me && !R.open) drawManga(side, rest); }, top = $('sheetBody').scrollTop;
   side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: me.src.name + (me.src.official && !me.src.whole ? ' · list by MangaDex' : '')}));
-  rest.className = '';
-  const desc = el('p', {className: 'desc', textContent: info.about}); desc.onclick = () => desc.classList.toggle('open');
-  if (!all.length) { rest.replaceChildren(desc, el('p', {className: 'note', textContent: me.src.official ? `${me.src.name} has no English chapters of this one right now.` : `No chapters to read in ${LANGS[me.lang]} here.`})); return; }
+  rest.className = ''; $('sheetBody').ariaBusy = 'false';
+  const about = side.parentElement.querySelector('.about');
+  if (!about.querySelector('.desc')) { const desc = el('p', {className: 'desc', textContent: info.about}); desc.onclick = () => desc.classList.toggle('open'); about.replaceChildren(desc); about.hidden = !info.about; } // drawn once, so an opened text stays open
+  if (!all.length) { rest.replaceChildren(el('p', {className: 'note', textContent: me.src.official ? `${me.src.name} has no English chapters of this one right now.` : `No chapters to read in ${LANGS[me.lang]} here.`})); return; }
   if (me.src.whole) { // only the page of the manga is known, not its chapters
     const [c] = all, out = el('a', {className: 'button main', href: c.web, target: '_blank', rel: 'noopener noreferrer'}, 'Read on ' + me.src.name, icon('out'));
-    rest.replaceChildren(el('div', {className: 'go'}, out), desc, el('p', {className: 'note', textContent: c.count === 1 ? `1 free chapter on ${me.src.name}.` : `${c.count ? c.count + ' free' : 'Free'} chapters on ${me.src.name}. For most manga that is only the start of the story.`}));
+    rest.replaceChildren(el('div', {className: 'go'}, out), el('p', {className: 'note', textContent: c.count === 1 ? `1 free chapter on ${me.src.name}.` : `${c.count ? c.count + ' free' : 'Free'} chapters on ${me.src.name}. For most manga that is only the start of the story.`}));
     return;
   }
   const pool = chapters.length ? chapters : all; // what you read here, or on the publisher's site when nothing opens in the app
@@ -330,7 +372,7 @@ function drawManga(side, rest) {
   }));
   const jumpTo = at && all.indexOf(here) > 4 && el('button', {className: 'chip'}, label(here), icon('down')); // a long list: straight to where you are
   if (jumpTo) { jumpTo.ariaLabel = 'Go to ' + label(here).toLowerCase() + ' in the list'; jumpTo.onclick = () => at.scrollIntoView({block: 'center'}); }
-  rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), desc, el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')}), jumpTo || ''), rows);
+  rest.replaceChildren(el('div', {className: 'go'}, chapters.length ? go : '', out || ''), el('div', {className: 'sub'}, el('h2', {textContent: all.length + (all.length === 1 ? ' chapter' : ' chapters')}), jumpTo || ''), rows);
   $('sheetBody').scrollTop = top;
 }
 
