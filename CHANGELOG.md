@@ -2,6 +2,10 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.4.2 (2026-12-26)
+- MANGA MILLION manga show their chapters too. Tapping one opens that chapter on the site, and the app remembers where you are, as with the other official sites. Why: "is there a possibility to get list of chapters from outside app manga. and when clikced on it it will go to that chapter outside the app".
+- Claude's notes: the other official sites already worked this way, through MangaDex. The chapters are a saved list (`public/millionchapters.js`), read once from the site's own public chapter lists; it holds only numbers and addresses. A few running series swap their newest chapters all the time, so those get one "Newest chapters" row that opens the page of the manga. New manga or chapters there need an update of that file.
+
 ## v0.3.6 (2026-12-26)
 - The close button is a rounded square instead of a circle, in the drawers and the reader. Its corners (14px) are rounder than those of other buttons (10px), close to the drawer's own (16px). Why: "make the close button on drawer square so it fits the style. add more radii to match drawer". Claude's note: 14px is Claude's choice.
 
