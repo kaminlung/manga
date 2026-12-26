@@ -3,7 +3,7 @@ import {writeFile, readFile} from 'node:fs/promises'; import vm from 'node:vm';
 const B = 'http://localhost:8787', wait = ms => new Promise(r => setTimeout(r, ms));
 let gate = Promise.resolve(); const slot = () => gate = gate.then(() => wait(230));
 const ctx = vm.createContext({document: {documentElement: {dataset: {}}}, location: {search: ''}, URLSearchParams, URL, console, fetch: async u => { for (let n = 1; ; n++) { await slot(); const r = await fetch(B + u); if (r.ok || n === 4) return r; await wait(1500 * n); } }});
-vm.runInContext(await readFile('public/sources.js', 'utf8') + ';globalThis.S=SOURCES', ctx); const [mangadex, , ...sites] = ctx.S;
+vm.runInContext(await readFile('public/mangamillion.js', 'utf8') + await readFile('public/sources.js', 'utf8') + ';globalThis.S=SOURCES', ctx); const [mangadex, , , ...sites] = ctx.S;
 const d = JSON.parse(await readFile('public/sample/data.json'));
 const save = async m => { const r = await fetch(B + m.cover); if (!r.ok) throw new Error(r.status + m.cover); await writeFile(`raw/covers/${m.id}.jpg`, Buffer.from(await r.arrayBuffer())); };
 const closed = l => l.map(c => c.web ? c : {...c, closed: true}); // saved without pages

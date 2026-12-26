@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.2.4'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.3.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -192,6 +192,7 @@ const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() 
 const hit = (m, w) => {
   const line = w.src ? (w.src.official ? 'Opens on ' : 'Read in the app · ') + w.src.name : w.failed ? 'Could not check' : w.hosts.length ? 'Only on ' + w.hosts[0].replace('www.', '') : 'No English chapters';
   const b = el('button', {className: 'hit' + (w.src ? '' : ' off')}, cover(m.cover), el('span', {}, el('b', {textContent: m.title}), m.info ? el('small', {textContent: m.info}) : '', el('small', {className: 'where', textContent: line})));
+  if (w.id) m = {...m, id: w.id}; // this source has its own number for the manga
   // With something to read, its source becomes the chosen one; the home list follows when the search is closed
   const use = () => { if (w.src && w.src !== src) { src = w.src; store.set('src', src.id); chips(); stale = true; } };
   b.onclick = () => { use(); openManga(m, w.src || mangadex); };
@@ -286,10 +287,15 @@ async function openManga(m, s = src) {
 function drawManga(side, rest) {
   const me = cur, {info, chapters, all, key} = me, last = store.get('at:' + key, null), done = new Set(store.get('read:' + key, []));
   const again = () => { if (cur === me && !R.open) drawManga(side, rest); }, top = $('sheetBody').scrollTop;
-  side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: me.src.name + (me.src.official ? ' · list by MangaDex' : '')}));
+  side.replaceChildren(side.firstChild, el('p', {textContent: info.author}), el('p', {textContent: info.facts}), el('p', {textContent: me.src.name + (me.src.official && !me.src.whole ? ' · list by MangaDex' : '')}));
   rest.className = '';
   const desc = el('p', {className: 'desc', textContent: info.about}); desc.onclick = () => desc.classList.toggle('open');
   if (!all.length) { rest.replaceChildren(desc, el('p', {className: 'note', textContent: me.src.official ? `${me.src.name} has no English chapters of this one right now.` : `No chapters to read in ${LANGS[me.lang]} here.`})); return; }
+  if (me.src.whole) { // only the page of the manga is known, not its chapters
+    const [c] = all, out = el('a', {className: 'button main', href: c.web, target: '_blank', rel: 'noopener noreferrer'}, 'Read on ' + me.src.name, icon('out'));
+    rest.replaceChildren(el('div', {className: 'go'}, out), desc, el('p', {className: 'note', textContent: c.count === 1 ? `1 free chapter on ${me.src.name}.` : `${c.count ? c.count + ' free' : 'Free'} chapters on ${me.src.name}. For most manga that is only the start of the story.`}));
+    return;
+  }
   const pool = chapters.length ? chapters : all; // what you read here, or on the publisher's site when nothing opens in the app
   let here = last && (all.find(c => c.id === last.ch) || all.find(c => readKey(c) === last.n)), page = last?.p || 0;
   if (last?.end) { here = pool[pool.indexOf(here) + 1]; page = 0; } // everything was read: go on only if there is a newer chapter
@@ -402,9 +408,9 @@ let rz; addEventListener('resize', () => { if (!R.open) return; const p = at; cl
 $('ver').textContent = 'v' + VERSION;
 /* ---------- backup: readlist and reading progress as a short code, put back by merging ----------
    MR1;r=<manga>,...;p=<manga>:<chapter>:<page>:<time>:<1 = nothing left, 2 = taken off Continue reading>:<read chapters>,...   <manga> = source letter + short id; names and covers are looked up again */
-const CODE = 'MR1', LETTER = {mangadex: 'd', pepper: 'p', mangaplus: 's', kmanga: 'k', mangaup: 'u', alphamanga: 'a', namicomi: 'n'}, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const CODE = 'MR1', LETTER = {mangadex: 'd', pepper: 'p', mangaplus: 's', kmanga: 'k', mangaup: 'u', alphamanga: 'a', namicomi: 'n', mangamillion: 'm'}, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const pack = id => UUID.test(id) ? btoa(String.fromCharCode(...id.replaceAll('-', '').match(/../g).map(h => parseInt(h, 16)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '') : id;
-const unpack = t => { if (t === 'pc') return t; try { const id = [...atob(t.replaceAll('-', '+').replaceAll('_', '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); return UUID.test(id) ? id : null; } catch { return null; } };
+const unpack = t => { if (t === 'pc' || /^\d{1,6}$/.test(t)) return t; try { const id = [...atob(t.replaceAll('-', '+').replaceAll('_', '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); return UUID.test(id) ? id : null; } catch { return null; } };
 const short = key => { const m = fromKey(key); return m && LETTER[m.src] ? LETTER[m.src] + pack(m.id) : null; };
 const long = t => { const src = Object.keys(LETTER).find(k => LETTER[k] === t[0]), id = src && unpack(t.slice(1)); return id ? src + '/' + id : null; };
 const ranges = l => { // 1,2,3,5 -> 1~3+5
