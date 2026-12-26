@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.2.3 (2026-12-26)
+- The cross on Continue reading is gone. Tap and hold a cover (or right-click with a mouse) opens a small drawer instead, on every cover and search result: Continue or Start reading, Start this chapter again, Chapters and info, Add to or Remove from readlist, Remove from Continue reading. Why: "i dont like an x in the list. its too prominent"; "i like to have the tap and hold approach". The options are Claude's choice ("it should be usefull ones").
+
 ## v0.2.2 (2026-12-26)
 - Continue reading: a cross on each cover takes that manga off the row, with Undo. Your place and the read chapters stay, and the manga comes back once you read it again. Why: "add option for continue reading per manga that i dont want this anymore to be shown as continue reading similar to netflix and other media apps".
 

@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.2.2'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.2.3'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -13,6 +13,7 @@ const ICONS = {
   mark: '<path d="M6 4h12v17l-6-4.5L6 21z"/>', home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', you: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0"/>',
   out: '<path d="M7 17 17 7M9 7h8v8"/>',
   prev: '<path d="m15 6-6 6 6 6"/>', next: '<path d="m9 6 6 6-6 6"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>', again: '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/>',
   first: '<path d="m17 6-6 6 6 6M7 6v12"/>', last: '<path d="m7 6 6 6-6 6M17 6v12"/>',
 };
 const icon = n => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICONS[n]; return s; };
@@ -33,7 +34,7 @@ const toast = (text, act, name = 'Undo') => {
 /* ---------- drawers: ✕, Esc, Back, tap outside and drag down all close ---------- */
 const openStack = [];
 const open = d => { if (d.open) return; d.showModal(); openStack.push(d); try { history.pushState({depth: openStack.length}, ''); } catch {} };
-const drop = depth => { while (openStack.length > depth) { const d = openStack.pop(); d.close(); if (d.id === 'reader') leaveReader(); } refreshYou(); };
+const drop = depth => { while (openStack.length > depth) { const d = openStack.pop(); d.close(); if (d.id === 'reader') leaveReader(); } refreshYou(); if (picked && !$('acts').open) { const go = picked; picked = null; go(); } };
 const shut = d => { if (!d.open) return; const depth = openStack.indexOf(d); history.back(); setTimeout(() => { if (openStack[depth] === d) drop(depth); }, 300); };
 try { history.replaceState(null, ''); } catch {} // a reload keeps the old drawer state
 addEventListener('popstate', e => drop(e.state?.depth || 0));
@@ -66,7 +67,7 @@ const chips = () => {
   $('langChip').replaceChildren(LANGS[lang], icon('down')); $('langChip').ariaLabel = 'Language: ' + LANGS[lang];
 };
 
-const card = (m, s = src) => { const b = el('button', {className: 'open'}, cover(m.cover), el('span', {textContent: m.title})); b.onclick = () => openManga(m, s); return el('div', {className: 'card'}, b, markBtn(m, s)); };
+const card = (m, s = src) => { const b = el('button', {className: 'open'}, cover(m.cover), el('span', {textContent: m.title})); b.onclick = () => openManga(m, s); hold(b, () => actions(m, s)); return el('div', {className: 'card'}, b, markBtn(m, s)); };
 
 /* ---------- what is saved on this device ----------
    readlist           [{src, id, title, cover}], newest first
@@ -75,39 +76,62 @@ const card = (m, s = src) => { const b = el('button', {className: 'open'}, cover
 let saved = store.get('readlist', []);
 const isSaved = (s, id) => saved.some(x => x.src === s.id && x.id === id);
 const keep = url => url?.startsWith('blob:') ? '' : url || ''; // the test page's covers only exist while it is open
-const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk:not(.off)').forEach(paintMark); };
+const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk').forEach(paintMark); };
 const paintMark = b => { const on = isSaved(b.from, b.manga.id); b.classList.toggle('on', on); b.ariaPressed = on; b.ariaLabel = (on ? 'Remove from readlist: ' : 'Add to readlist: ') + b.manga.title; b.closest('#saved .card')?.classList.toggle('gone', !on); };
 function markBtn(m, s) {
-  const b = el('button', {className: 'bmk', manga: m, from: s}, icon('mark'));
-  b.onclick = () => {
-    const l = store.get('readlist', []), i = l.findIndex(x => x.src === s.id && x.id === m.id); // read again: another tab may have changed it
-    if (i < 0) return setSaved([{src: s.id, id: m.id, title: m.title, cover: keep(m.cover)}, ...l]);
-    const [gone] = l.splice(i, 1); setSaved(l); // on For you it stays, faded, until the message is gone
-    toast('Removed from readlist.', () => { const now = store.get('readlist', []); if (!isSaved(s, m.id)) now.splice(i, 0, gone); setSaved(now); });
-  };
+  const b = el('button', {className: 'bmk', manga: m, from: s}, icon('mark')); b.onclick = () => toggleSaved(m, s);
   paintMark(b); return b;
+}
+function toggleSaved(m, s) {
+  const l = store.get('readlist', []), i = l.findIndex(x => x.src === s.id && x.id === m.id); // read again: another tab may have changed it
+  if (i < 0) return setSaved([{src: s.id, id: m.id, title: m.title, cover: keep(m.cover)}, ...l]);
+  const [gone] = l.splice(i, 1); setSaved(l); // on For you it stays, faded, until the message is gone
+  toast('Removed from readlist.', () => { const now = store.get('readlist', []); if (!isSaved(s, m.id)) now.splice(i, 0, gone); setSaved(now); });
 }
 const keysOf = kind => { const k = 'mr.' + kind + ':'; try { return Object.keys(localStorage).filter(x => x.startsWith(k)).map(x => x.slice(k.length)); } catch { return []; } };
 const fromKey = key => { const i = key.indexOf('/'), s = SOURCES.find(x => x.id === key.slice(0, i)); return s && {s, src: s.id, id: key.slice(i + 1)}; };
 
 /* ---------- For you: Continue reading and Readlist ---------- */
 const cardIn = x => { const c = card(x, x.s); if (!x.cover) x.s.manga(x.id).then(i => { x.cover = i.cover; c.querySelector('.cover').replaceWith(cover(i.cover)); }).catch(() => {}); return c; };
-function offBtn(x, c) { // takes a manga off Continue reading; the place and the read chapters stay
-  const key = 'at:' + x.src + '/' + x.id, b = el('button', {className: 'bmk off', ariaLabel: 'Remove from Continue reading: ' + x.title}, icon('x'));
-  b.onclick = () => {
-    const old = store.get(key, null); if (!old) return;
-    store.set(key, {...old, hide: true, t: Date.now()}); c.classList.add('gone'); b.disabled = true; // faded until the message is gone
-    toast('Removed from Continue reading.', () => { if (store.get(key, null)?.hide) store.set(key, old); });
-  };
-  return b;
+const resume = async (m, s) => { await openManga(m, s); if (cur.id === m.id && $('sheet').open) cur.go?.(); }; // straight to the page where you stopped
+const place = a => label({num: /^\d/.test(a.n) && a.n.length < 9 ? a.n : null}) + (a.p ? ' · page ' + (a.p + 1) : '');
+
+/* ---------- tap and hold (or right-click) a cover: a drawer with what you can do ---------- */
+function hold(b, menu) {
+  let t, x, y, fired = false;
+  const off = () => { clearTimeout(t); b.classList.remove('hold'); }, show = () => { off(); fired = true; menu(); };
+  b.addEventListener('pointerdown', e => { off(); fired = false; if (e.button) return; [x, y] = [e.clientX, e.clientY]; b.classList.add('hold'); t = setTimeout(show, 450); });
+  b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) off(); });
+  for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, off);
+  b.addEventListener('contextmenu', e => { e.preventDefault(); show(); });
+  b.addEventListener('touchend', e => { if (fired) e.preventDefault(); }); // letting go must not tap what is now under the finger
+  b.addEventListener('click', e => { if (fired) { fired = false; e.stopImmediatePropagation(); } }, true);
+}
+let picked = null; // what was chosen in the drawer: runs once the drawer is closed
+function actions(m, s, first = () => {}) {
+  if ($('acts').open) return;
+  const key = 'at:' + s.id + '/' + m.id, a = store.get(key, null), on = a && !a.end, app = !s.official; picked = null;
+  $('actsTitle').textContent = m.title; $('actsAt').textContent = on ? place(a) : '';
+  const row = (ic, text, fn) => { const b = el('button', {className: 'act'}, icon(ic), text); b.onclick = () => { picked = fn; shut($('acts')); }; return b; };
+  $('actsBody').replaceChildren(...[
+    app && !a?.end && row('book', on ? 'Continue reading' : 'Start reading', () => { first(); resume(m, s); }),
+    app && on && a.p > 0 && row('again', 'Start this chapter again', async () => { first(); await openManga(m, s); if (cur.id === m.id && $('sheet').open) cur.restart?.(); }),
+    row('info', 'Chapters and info', () => { first(); openManga(m, s); }),
+    row('mark', isSaved(s, m.id) ? 'Remove from readlist' : 'Add to readlist', () => { const was = isSaved(s, m.id); toggleSaved(m, s); if (!was) { refreshYou(); toast('Added to readlist.'); } }),
+    // Your place and the read chapters stay; it comes back once you read it again
+    on && !a.hide && row('x', 'Remove from Continue reading', () => {
+      store.set(key, {...a, hide: true, t: Date.now()}); refreshYou();
+      toast('Removed from Continue reading.', () => { if (store.get(key, null)?.hide) store.set(key, a); });
+    }),
+  ].filter(Boolean));
+  open($('acts'));
 }
 function drawYou() {
   const going = keysOf('at').map(k => ({...store.get('at:' + k, {}), ...fromKey(k)})).filter(x => x.s && x.title && !x.end && !x.hide).sort((a, b) => b.t - a.t).slice(0, 6);
   $('goingBox').hidden = !going.length;
   $('going').replaceChildren(...going.map(x => {
-    const c = cardIn(x), b = c.querySelector('.open'); b.append(el('small', {textContent: `${label({num: /^\d/.test(x.n) && x.n.length < 9 ? x.n : null})}${x.p ? ' · page ' + (x.p + 1) : ''}`}));
-    b.onclick = async () => { await openManga(x, x.s); if (cur.id === x.id && $('sheet').open) cur.go?.(); }; // straight to the page where you stopped
-    c.append(offBtn(x, c));
+    const c = cardIn(x), b = c.querySelector('.open'); b.append(el('small', {textContent: place(x)}));
+    b.onclick = () => resume(x, x.s);
     return c;
   }));
   const list = saved.map(x => ({...x, s: SOURCES.find(s => s.id === x.src)})).filter(x => x.s);
@@ -169,7 +193,9 @@ const hit = (m, w) => {
   const line = w.src ? (w.src.official ? 'Opens on ' : 'Read in the app · ') + w.src.name : w.failed ? 'Could not check' : w.hosts.length ? 'Only on ' + w.hosts[0].replace('www.', '') : 'No English chapters';
   const b = el('button', {className: 'hit' + (w.src ? '' : ' off')}, cover(m.cover), el('span', {}, el('b', {textContent: m.title}), m.info ? el('small', {textContent: m.info}) : '', el('small', {className: 'where', textContent: line})));
   // With something to read, its source becomes the chosen one; the home list follows when the search is closed
-  b.onclick = () => { if (w.src && w.src !== src) { src = w.src; store.set('src', src.id); chips(); stale = true; } openManga(m, w.src || mangadex); };
+  const use = () => { if (w.src && w.src !== src) { src = w.src; store.set('src', src.id); chips(); stale = true; } };
+  b.onclick = () => { use(); openManga(m, w.src || mangadex); };
+  if (w.src) hold(b, () => actions(m, w.src, use));
   return b;
 };
 async function find() {
@@ -268,7 +294,7 @@ function drawManga(side, rest) {
   let here = last && (all.find(c => c.id === last.ch) || all.find(c => readKey(c) === last.n)), page = last?.p || 0;
   if (last?.end) { here = pool[pool.indexOf(here) + 1]; page = 0; } // everything was read: go on only if there is a newer chapter
   const i = chapters.indexOf(here);
-  const go = btn(i >= 0 ? `Continue ${label(here).toLowerCase()}` : last?.end ? 'Read again' : 'Start reading', () => read(Math.max(i, 0), i >= 0 ? page : 0), 'main'); me.go = chapters.length ? go.onclick : null;
+  const go = btn(i >= 0 ? `Continue ${label(here).toLowerCase()}` : last?.end ? 'Read again' : 'Start reading', () => read(Math.max(i, 0), i >= 0 ? page : 0), 'main'); me.go = chapters.length ? go.onclick : null; me.restart = i >= 0 ? () => read(i, 0) : null;
   // On the publisher's site the app can't see how far you get, so the last chapter you opened is where you are
   const opened = c => { if (chapters.length) setRead(c); else { if (here && here !== c) setRead(here); setAt(c, 0); } setTimeout(again, 300); };
   const siteCh = [here, ...all].find(c => c && (c.web || c.alt)), site = siteCh && (siteCh.web || siteCh.alt); // the chapter you are at if it is there, otherwise the first one
