@@ -3,7 +3,7 @@ import {mkdir, writeFile, readFile} from 'node:fs/promises'; import vm from 'nod
 const B = 'http://localhost:8787', wait = ms => new Promise(r => setTimeout(r, ms));
 let gate = Promise.resolve(); const slot = () => gate = gate.then(() => wait(230));
 const ctx = vm.createContext({document: {documentElement: {dataset: {}}}, window: {}, location: {hostname: 'x', search: ''}, URLSearchParams, console, fetch: async u => { await slot(); return fetch(B + u); }});
-vm.runInContext(await readFile('public/sources.js', 'utf8') + ';globalThis.S={mangadex,pepper}', ctx); const {mangadex, pepper} = ctx.S;
+vm.runInContext(await readFile('public/mangamillion.js', 'utf8') + await readFile('public/sources.js', 'utf8') + ';globalThis.S={mangadex,pepper}', ctx); const {mangadex, pepper} = ctx.S;
 const d = JSON.parse(await readFile('public/sample/data.json')), BJ = d.mangadex.manga[0].id; await mkdir('raw/covers', {recursive: true});
 const save = async (u, n) => { const r = await fetch(u[0] === '/' ? B + u : u, {headers: {'user-agent': 'manga-reader-test/0.1'}}); if (!r.ok) throw new Error(r.status + u); await writeFile(`raw/covers/${n}.jpg`, Buffer.from(await r.arrayBuffer())); };
 const L = {}; await Promise.all(mangadex.rows.map(async r => { L[r.key] = (await mangadex.list('', 'en', 0, r.key)).items.slice(0, r.key === 'popular' ? 24 : 12); }));

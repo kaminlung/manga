@@ -18,6 +18,8 @@ const mdTitle = a => (a.altTitles.find(t => t.en) && !a.title.en ? a.altTitles.f
 const mdRel = (m, type) => m.relationships.filter(r => r.type === type && r.attributes);
 const mdCover = (m, size) => { const c = mdRel(m, 'cover_art')[0]; return c ? `/api/md/cover/${m.id}/${c.attributes.fileName}.${size}.jpg` : ''; };
 
+const mdInfo = m => [mdRel(m, 'author')[0]?.attributes.name, m.attributes.year].filter(Boolean).join(' · ');
+
 const dead = ['www.bilibilicomics.com', 'bilibilicomics.com', 'mangadex.org']; // closed sites MangaDex still links to, and its own test links
 const webLink = u => { try { const l = new URL(u); return l.protocol === 'https:' && !dead.includes(l.hostname) ? l.href : ''; } catch { return ''; } };
 
@@ -103,7 +105,23 @@ const official = (id, name, site, group) => ({...mangadex, id, name, site, group
   async list(q, lang, page, key) { return lang === 'en' ? mangadex.list.call(this, q, lang, page, key) : {items: [], more: false}; },
 });
 
-const SOURCES = [mangadex, pepper,
+// Its titles come from mangamillion.js, covers and descriptions from MangaDex. Only the page of a manga can be linked, not each chapter.
+const million = {
+  id: 'mangamillion', name: 'MANGA MILLION', site: 'mangamillion.shueisha.co.jp', official: true, whole: true, rows: mangadex.rows.slice(0, 1),
+  row: id => MILLION.find(m => m[0] === +id),
+  async items(rows) {
+    const ids = [...new Set(rows.map(m => m[3]).filter(Boolean))], p = new URLSearchParams({limit: 100});
+    for (const x of ids) p.append('ids[]', x); for (const x of ['safe', 'suggestive']) p.append('contentRating[]', x); for (const x of ['cover_art', 'author']) p.append('includes[]', x);
+    const known = new Map(ids.length ? (await getJSON('/api/md/manga?' + p)).data.map(m => [m.id, m]) : []);
+    return rows.map(([id, , title, md, by]) => { const m = known.get(md); return {id: String(id), title, cover: m ? mdCover(m, 512) : '', info: m ? mdInfo(m) : by || ''}; });
+  },
+  async check() { return {ok: true, text: MILLION.length + ' manga listed'}; },
+  async list(q, lang, page) { return lang === 'en' ? {items: await this.items(MILLION.slice(page * per, (page + 1) * per)), more: MILLION.length > (page + 1) * per} : {items: [], more: false}; },
+  async manga(id) { const [, , title, md, by] = this.row(id); return {...(md ? await mangadex.manga(md) : {author: by || '', about: '', facts: '', cover: '', dir: 'rtl'}), title}; },
+  async chapters(id, lang) { return lang === 'en' ? [{id: 'site', num: null, title: '', by: '', web: `https://${this.site}/en/title/${id}`, count: this.row(id)[1]}] : []; },
+};
+
+const SOURCES = [mangadex, pepper, million,
   official('mangaplus', 'MANGA Plus', 'mangaplus.shueisha.co.jp', '4f1de6a2-f0c5-4ac5-bce5-02c7dbb67deb'),
   official('kmanga', 'K MANGA', 'kmanga.kodansha.com', '7c5fb223-aa64-4eb8-955f-762d5bfd5ab7'),
   official('mangaup', 'Manga UP!', 'global.manga-up.com', '32908541-c7ec-40d4-b129-d4f0ce85884b'),
@@ -119,20 +137,25 @@ let findAll = async q => {
     for (const x of ['safe', 'suggestive']) p.append('contentRating[]', x); for (const x of ['cover_art', 'author']) p.append('includes[]', x);
     return getJSON('/api/md/manga?' + p).then(d => d.data);
   };
+  const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const [own, followed, best] = await Promise.all([pepper.list(q, 'en', 0).then(l => l.items, () => []), ask('followedCount', 9), ask('relevance', 4)]);
-  const all = [...new Map([...followed, ...best].map(m => [m.id, m])).values()], plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const all = [...new Map([...followed, ...best].map(m => [m.id, m])).values()];
+  // MANGA MILLION titles that MangaDex did not find
+  const extra = MILLION.filter(m => plain(m[2]).includes(plain(q) || '?') && !all.some(x => x.id === m[3])).slice(0, 5), onMillion = extra.length ? await million.items(extra).catch(() => []) : [];
   const exact = m => [m.attributes.title, ...m.attributes.altTitles].some(t => Object.values(t).some(x => plain(x) === plain(q)));
   const rank = m => exact(m) ? 0 : m.attributes.tags.some(t => t.attributes.name.en === 'Doujinshi') ? 2 : 1;
-  return [...own.map(m => ({...m, info: 'David Revoy · 2014', src: pepper})), ...all.sort((a, b) => rank(a) - rank(b)).map(m => ({id: m.id, title: mdTitle(m.attributes), cover: mdCover(m, 256), info: [mdRel(m, 'author')[0]?.attributes.name, m.attributes.year].filter(Boolean).join(' · ')}))];
+  return [...own.map(m => ({...m, info: 'David Revoy · 2014', src: pepper})), ...all.sort((a, b) => rank(a) - rank(b)).map(m => ({id: m.id, title: mdTitle(m.attributes), cover: mdCover(m, 256), info: mdInfo(m)})), ...onMillion.map(m => ({...m, src: million}))];
 };
 // Where a found manga can be read: {src: the source to use, or null, hosts: sites that are not a source here}
 let whereIs = async m => {
   if (m.src) return {src: m.src, hosts: []};
-  const w = await getJSON('/api/md/where/' + m.id);
+  const w = await getJSON('/api/md/where/' + m.id), free = MILLION.find(x => x[3] === m.id);
+  if (!w.app && free) return {src: million, id: String(free[0]), hosts: []}; // has more chapters from the start than the publishers' other sites
   return {src: w.app ? mangadex : SOURCES.find(s => w.groups.includes(s.group)) || null, hosts: w.hosts};
 };
 
 if (SAMPLE) {
+  SOURCES.splice(SOURCES.indexOf(million), 1); // not in the saved test data
   const blob = b => URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], {type: b.startsWith('R0lG') ? 'image/gif' : 'image/jpeg'}));
   let data; const load = () => data ||= Promise.all([getJSON('sample/data.json'), getJSON('sample/covers.json')]).then(([d, covers]) => {
     for (const s of Object.values(d)) {
