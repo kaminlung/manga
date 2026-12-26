@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.3.6 (2026-12-26)
+- The close button is a rounded square instead of a circle, in the drawers and the reader. Its corners (14px) are rounder than those of other buttons (10px), close to the drawer's own (16px). Why: "make the close button on drawer square so it fits the style. add more radii to match drawer". Claude's note: 14px is Claude's choice.
+
 ## v0.3.5 (2026-12-26)
 - Drag to close works as in Where to watch, in the manga drawer and the tap-and-hold menu: pull down from the upper part, or from anywhere while the content is at its top; 20% of the height or a quick flick closes it, otherwise it springs back. Before, only the thin bar at the top could be dragged. Closing always slides down now, also with the close button, a tap outside or Back. Why: "it misses the drag to close like in watch app".
 - The rest of the drawer was compared with the movie drawer too: grey shimmering blocks while it loads instead of "Loading chapters…" (the same shimmer on every loading cover), the description comes right under the cover (beside it on a computer, five lines), the cover is half the width on a computer too, content fades up softly, the dimmed page and the cover's glow fade in. An opened description stays open after reading. Why: "when i said check watch app, i expected you to see behaviour and design too".
