@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.2.2 (2026-12-26)
+- Continue reading: a cross on each cover takes that manga off the row, with Undo. Your place and the read chapters stay, and the manga comes back once you read it again. Why: "add option for continue reading per manga that i dont want this anymore to be shown as continue reading similar to netflix and other media apps".
+
 ## v0.2.1 (2026-12-26)
 - Reader: the previous and next chapter buttons moved to the top, next to the close button, with the same icons. The buttons beside the page slider now turn pages and have chevrons. Why: "the reader overlay is really confusing there is a page slider but the next and previous button goes to next chapter instead of pages".
 

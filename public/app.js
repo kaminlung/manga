@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.2.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.2.2'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -70,12 +70,12 @@ const card = (m, s = src) => { const b = el('button', {className: 'open'}, cover
 
 /* ---------- what is saved on this device ----------
    readlist           [{src, id, title, cover}], newest first
-   at:<src>/<id>      where you are: {ch, n: chapter number, p: page, t: time, end: nothing left, title, cover}
+   at:<src>/<id>      where you are: {ch, n: chapter number, p: page, t: time, end: nothing left, hide: taken off Continue reading until you read it again, title, cover}
    read:<src>/<id>    numbers of the chapters you have read */
 let saved = store.get('readlist', []);
 const isSaved = (s, id) => saved.some(x => x.src === s.id && x.id === id);
 const keep = url => url?.startsWith('blob:') ? '' : url || ''; // the test page's covers only exist while it is open
-const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk').forEach(paintMark); };
+const setSaved = l => { saved = l; store.set('readlist', l); document.querySelectorAll('.bmk:not(.off)').forEach(paintMark); };
 const paintMark = b => { const on = isSaved(b.from, b.manga.id); b.classList.toggle('on', on); b.ariaPressed = on; b.ariaLabel = (on ? 'Remove from readlist: ' : 'Add to readlist: ') + b.manga.title; b.closest('#saved .card')?.classList.toggle('gone', !on); };
 function markBtn(m, s) {
   const b = el('button', {className: 'bmk', manga: m, from: s}, icon('mark'));
@@ -92,12 +92,22 @@ const fromKey = key => { const i = key.indexOf('/'), s = SOURCES.find(x => x.id 
 
 /* ---------- For you: Continue reading and Readlist ---------- */
 const cardIn = x => { const c = card(x, x.s); if (!x.cover) x.s.manga(x.id).then(i => { x.cover = i.cover; c.querySelector('.cover').replaceWith(cover(i.cover)); }).catch(() => {}); return c; };
+function offBtn(x, c) { // takes a manga off Continue reading; the place and the read chapters stay
+  const key = 'at:' + x.src + '/' + x.id, b = el('button', {className: 'bmk off', ariaLabel: 'Remove from Continue reading: ' + x.title}, icon('x'));
+  b.onclick = () => {
+    const old = store.get(key, null); if (!old) return;
+    store.set(key, {...old, hide: true, t: Date.now()}); c.classList.add('gone'); b.disabled = true; // faded until the message is gone
+    toast('Removed from Continue reading.', () => { if (store.get(key, null)?.hide) store.set(key, old); });
+  };
+  return b;
+}
 function drawYou() {
-  const going = keysOf('at').map(k => ({...store.get('at:' + k, {}), ...fromKey(k)})).filter(x => x.s && x.title && !x.end).sort((a, b) => b.t - a.t).slice(0, 6);
+  const going = keysOf('at').map(k => ({...store.get('at:' + k, {}), ...fromKey(k)})).filter(x => x.s && x.title && !x.end && !x.hide).sort((a, b) => b.t - a.t).slice(0, 6);
   $('goingBox').hidden = !going.length;
   $('going').replaceChildren(...going.map(x => {
     const c = cardIn(x), b = c.querySelector('.open'); b.append(el('small', {textContent: `${label({num: /^\d/.test(x.n) && x.n.length < 9 ? x.n : null})}${x.p ? ' · page ' + (x.p + 1) : ''}`}));
     b.onclick = async () => { await openManga(x, x.s); if (cur.id === x.id && $('sheet').open) cur.go?.(); }; // straight to the page where you stopped
+    c.append(offBtn(x, c));
     return c;
   }));
   const list = saved.map(x => ({...x, s: SOURCES.find(s => s.id === x.src)})).filter(x => x.s);
@@ -365,7 +375,7 @@ let rz; addEventListener('resize', () => { if (!R.open) return; const p = at; cl
 
 $('ver').textContent = 'v' + VERSION;
 /* ---------- backup: readlist and reading progress as a short code, put back by merging ----------
-   MR1;r=<manga>,...;p=<manga>:<chapter>:<page>:<time>:<end>:<read chapters>,...   <manga> = source letter + short id; names and covers are looked up again */
+   MR1;r=<manga>,...;p=<manga>:<chapter>:<page>:<time>:<1 = nothing left, 2 = taken off Continue reading>:<read chapters>,...   <manga> = source letter + short id; names and covers are looked up again */
 const CODE = 'MR1', LETTER = {mangadex: 'd', pepper: 'p', mangaplus: 's', kmanga: 'k', mangaup: 'u', alphamanga: 'a', namicomi: 'n'}, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const pack = id => UUID.test(id) ? btoa(String.fromCharCode(...id.replaceAll('-', '').match(/../g).map(h => parseInt(h, 16)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '') : id;
 const unpack = t => { if (t === 'pc') return t; try { const id = [...atob(t.replaceAll('-', '+').replaceAll('_', '/'))].map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); return UUID.test(id) ? id : null; } catch { return null; } };
@@ -381,14 +391,14 @@ function backupCode() {
   const keys = [...new Set([...keysOf('at'), ...keysOf('read')])];
   return [CODE, 'r=' + saved.map(x => short(x.src + '/' + x.id)).filter(Boolean).join(','), 'p=' + keys.map(k => {
     const a = store.get('at:' + k, null), m = short(k); if (!m) return null;
-    return [m, ...(a?.n ? [encodeURIComponent(a.n), a.p, Math.round(a.t / 1000).toString(36), a.end ? 1 : ''] : ['', '', '', '']), ranges(store.get('read:' + k, []))].join(':');
+    return [m, ...(a?.n ? [encodeURIComponent(a.n), a.p, Math.round(a.t / 1000).toString(36), a.hide ? 2 : a.end ? 1 : ''] : ['', '', '', '']), ranges(store.get('read:' + k, []))].join(':');
   }).filter(Boolean).join(',')].join(';');
 }
 function parseBackup(text) {
   const [head, ...parts] = text.trim().split(';'); if (head !== CODE) return null;
   try {
     const f = Object.fromEntries(parts.map(x => [x.slice(0, 1), x.slice(2)])), list = k => (f[k] || '').split(',').filter(Boolean);
-    return {list: list('r').map(long).filter(Boolean), progress: list('p').map(x => { const [m, n, p, t, end, done = ''] = x.split(':'); return {key: long(m), at: n ? {n: decodeURIComponent(n), p: Math.max(0, parseInt(p) || 0), t: (parseInt(t, 36) || 0) * 1000, ...(end && {end: true})} : null, read: unrange(done)}; }).filter(x => x.key)};
+    return {list: list('r').map(long).filter(Boolean), progress: list('p').map(x => { const [m, n, p, t, end, done = ''] = x.split(':'); return {key: long(m), at: n ? {n: decodeURIComponent(n), p: Math.max(0, parseInt(p) || 0), t: (parseInt(t, 36) || 0) * 1000, ...(end === '2' ? {hide: true} : end && {end: true})} : null, read: unrange(done)}; }).filter(x => x.key)};
   } catch { return null; }
 }
 $('bkCopy').onclick = async () => {
