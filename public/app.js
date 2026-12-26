@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.1.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
+const VERSION = '0.2.0'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
@@ -19,7 +19,7 @@ const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('mr.' + 
 
 let src = SOURCES.find(s => s.id === store.get('src')) || SOURCES[0];
 let lang = 'en'; // the language button (#langChip) is hidden until it gets a new place; then read store 'lang' again
-let query = '', page = 0, run = 0;
+let query = '', page = 0, run = 0, stale = false;
 
 let toastT;
 const toast = (text, act, name = 'Undo') => {
@@ -127,9 +127,9 @@ async function load(more = false) {
   if (!more) { page = 0; grid.replaceChildren(); }
   const wait = n => { const now = [...grid.querySelectorAll('.wait')]; while (now.length > n) now.pop().remove(); for (let i = now.length; i < n; i++) grid.append(el('div', {className: 'card wait'}, el('i', {className: 'cover sk'}))); };
   wait(9);
-  $('listIcon').replaceChildren(icon(query ? 'search' : 'flame')); $('listTitle').textContent = query ? `Results for “${query}”` : 'Popular on ' + src.name; $('more').hidden = true;
+  $('listIcon').replaceChildren(icon('flame')); $('listTitle').textContent = 'Popular on ' + src.name; $('more').hidden = true;
   try {
-    const d = await src.list(query, lang, page); if (me !== run) return;
+    const d = await src.list('', lang, page); if (me !== run) return;
     // Only titles with chapters to read. Each card takes the first grey place as soon as it and those before it are known, so nothing moves.
     const list = d.items, from = src, ok = list.map(() => !from.has || null); let shown = 0, next = 0;
     const show = () => {
@@ -142,7 +142,7 @@ async function load(more = false) {
     if (me !== run) return;
     $('more').hidden = !d.more;
     if (!grid.children.length && d.more) { page++; return load(true); }
-    if (!grid.children.length) { const o = SOURCES.find(s => s !== src && !s.official); grid.replaceChildren(say(query ? `Nothing found on ${src.name}${sample}.` : `${src.name} has nothing in ${LANGS[lang]}${sample}.`, btn('Try ' + o.name, () => setSource(o)))); }
+    if (!grid.children.length) { const o = SOURCES.find(s => s !== src && !s.official); grid.replaceChildren(say(`${src.name} has nothing in ${LANGS[lang]}${sample}.`, btn('Try ' + o.name, () => setSource(o)))); }
   } catch {
     if (me !== run) return;
     wait(0);
@@ -151,9 +151,37 @@ async function load(more = false) {
 }
 $('more').onclick = () => { page++; load(true); };
 
-let typeT;
-const search = () => { clearTimeout(typeT); const v = $('q').value.trim(); if (v !== query) { query = v; load(); } };
-$('q').oninput = () => { clearTimeout(typeT); typeT = setTimeout(search, 400); };
+/* ---------- search: every source at once, like Where to watch. The list takes the place of the home list ---------- */
+let typeT, finding = 0;
+const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);
+const hit = (m, w) => {
+  const line = w.src ? (w.src.official ? 'Opens on ' : 'Read in the app · ') + w.src.name : w.failed ? 'Could not check' : w.hosts.length ? 'Only on ' + w.hosts[0].replace('www.', '') : 'No English chapters';
+  const b = el('button', {className: 'hit' + (w.src ? '' : ' off')}, cover(m.cover), el('span', {}, el('b', {textContent: m.title}), m.info ? el('small', {textContent: m.info}) : '', el('small', {className: 'where', textContent: line})));
+  // With something to read, its source becomes the chosen one; the home list follows when the search is closed
+  b.onclick = () => { if (w.src && w.src !== src) { src = w.src; store.set('src', src.id); chips(); stale = true; } openManga(m, w.src || mangadex); };
+  return b;
+};
+async function find() {
+  const me = ++finding, box = $('results'); $('homeList').hidden = true;
+  if (box.hidden || !box.querySelector('.hit')) box.replaceChildren(...Array.from({length: 6}, () => el('div', {className: 'hit'}, el('i', {className: 'cover sk'}), el('span', {}, el('i', {className: 'bar1 sk'}), el('i', {className: 'bar1 half sk'})))));
+  box.hidden = false; box.ariaBusy = 'true';
+  try {
+    const list = await findAll(query); if (me !== finding) return;
+    const at = [], todo = list.keys(), check = async () => { for (const i of todo) { if (me !== finding) return; at[i] = await inTime(whereIs(list[i]), 6000).catch(() => ({src: null, hosts: [], failed: true})); } };
+    await Promise.all([check(), check(), check(), check()]); if (me !== finding) return;
+    const part = f => list.map((m, i) => [m, at[i]]).filter(([, w]) => f(w)).map(([m, w]) => hit(m, w));
+    const yes = part(w => w.src), no = part(w => !w.src);
+    box.replaceChildren(...(yes.length ? [el('p', {className: 'part yes', textContent: 'On your sources'}), ...yes] : []), ...(no.length ? [el('p', {className: 'part', textContent: 'Not on your sources'}), ...no] : []));
+    if (!list.length) box.append(say(`Nothing found${sample}. Try another title.`));
+  } catch { if (me === finding) box.replaceChildren(say('Search is not responding.', btn('Try again', find))); }
+  if (me === finding) box.ariaBusy = 'false';
+}
+const search = () => {
+  clearTimeout(typeT); const v = $('q').value.trim(); if (v === query) return;
+  query = v; if (v.length > 1) return find();
+  finding++; $('results').hidden = true; $('results').replaceChildren(); $('homeList').hidden = false; if (stale) { stale = false; load(); }
+};
+$('q').oninput = () => { clearTimeout(typeT); typeT = setTimeout(search, $('q').value.trim() ? 300 : 0); };
 $('search').onsubmit = e => { e.preventDefault(); search(); $('q').blur(); };
 const setSource = s => { src = s; store.set('src', s.id); chips(); load(); };
 

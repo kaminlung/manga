@@ -111,6 +111,27 @@ const SOURCES = [mangadex, pepper,
   official('namicomi', 'NamiComi', 'namicomi.com', '9771ebfe-204f-41f9-8ff5-0f9e0ba38009'),
 ];
 
+// Search in every source at once: [{id, title, cover, info, src}]. MangaDex knows the manga of the official sites too.
+let findAll = async q => {
+  // MangaDex's own order puts spin-offs first, so: an exact title, then the most followed, then its best matches, and fan-made comics last
+  const ask = (order, limit) => {
+    const p = new URLSearchParams({limit, title: q, [`order[${order}]`]: 'desc'});
+    for (const x of ['safe', 'suggestive']) p.append('contentRating[]', x); for (const x of ['cover_art', 'author']) p.append('includes[]', x);
+    return getJSON('/api/md/manga?' + p).then(d => d.data);
+  };
+  const [own, followed, best] = await Promise.all([pepper.list(q, 'en', 0).then(l => l.items, () => []), ask('followedCount', 9), ask('relevance', 4)]);
+  const all = [...new Map([...followed, ...best].map(m => [m.id, m])).values()], plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const exact = m => [m.attributes.title, ...m.attributes.altTitles].some(t => Object.values(t).some(x => plain(x) === plain(q)));
+  const rank = m => exact(m) ? 0 : m.attributes.tags.some(t => t.attributes.name.en === 'Doujinshi') ? 2 : 1;
+  return [...own.map(m => ({...m, info: 'David Revoy · 2014', src: pepper})), ...all.sort((a, b) => rank(a) - rank(b)).map(m => ({id: m.id, title: mdTitle(m.attributes), cover: mdCover(m, 256), info: [mdRel(m, 'author')[0]?.attributes.name, m.attributes.year].filter(Boolean).join(' · ')}))];
+};
+// Where a found manga can be read: {src: the source to use, or null, hosts: sites that are not a source here}
+let whereIs = async m => {
+  if (m.src) return {src: m.src, hosts: []};
+  const w = await getJSON('/api/md/where/' + m.id);
+  return {src: w.app ? mangadex : SOURCES.find(s => w.groups.includes(s.group)) || null, hosts: w.hosts};
+};
+
 if (SAMPLE) {
   const blob = b => URL.createObjectURL(new Blob([Uint8Array.from(atob(b), c => c.charCodeAt(0))], {type: b.startsWith('R0lG') ? 'image/gif' : 'image/jpeg'}));
   let data; const load = () => data ||= Promise.all([getJSON('sample/data.json'), getJSON('sample/covers.json')]).then(([d, covers]) => {
@@ -120,6 +141,15 @@ if (SAMPLE) {
     }
     return d;
   });
+  findAll = async q => {
+    const d = await load(), k = q.toLowerCase(), seen = new Map();
+    for (const s of SOURCES) for (const m of d[s.id].manga) if (!seen.has(m.id) && (m.title + ' ' + m.author).toLowerCase().includes(k)) seen.set(m.id, {id: m.id, title: m.title, cover: m.cover, info: [m.author, m.facts.split(' · ')[0]].filter(Boolean).join(' · ')});
+    return [...seen.values()].slice(0, 10);
+  };
+  whereIs = async m => {
+    const d = await load(), all = s => d[s.id].manga.find(x => x.id === m.id)?.chapters.en || [], web = all(mangadex).filter(c => c.web);
+    return {src: SOURCES.find(s => all(s).some(c => s.official || !c.web)) || null, hosts: [...new Set(web.map(c => new URL(c.web).hostname))]};
+  };
   const opened = {};
   for (const s of SOURCES) Object.assign(s, {
     has: null, // the saved lists are filtered below

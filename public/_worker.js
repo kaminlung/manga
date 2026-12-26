@@ -6,6 +6,21 @@ const json = (d, s = 200, age = 300) => new Response(JSON.stringify(d), {status:
 const get = url => fetch(url, {headers: {'user-agent': UA}});
 const pass = async (url, age) => { const r = await get(url); return new Response(r.body, {status: r.status, headers: {'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': r.ok ? `public, max-age=${age}` : 'no-store', 'x-content-type-options': 'nosniff'}}); };
 
+const LIVE = /^https:\/\/(?!(www\.)?(bilibilicomics\.com|mangadex\.org)\/)/; // a closed site, and MangaDex's own test links
+const EN = 'translatedLanguage[]=en&contentRating[]=safe&contentRating[]=suggestive';
+const keepFor = async (req, ctx, make) => { // kept for 6 hours, for everyone
+  const kept = globalThis.caches?.default, old = await kept?.match(req.url); if (old) return old;
+  const out = json(await make(), 200, 21600); if (kept) ctx?.waitUntil(kept.put(req.url, out.clone()));
+  return out;
+};
+const ask = async path => { const r = await get('https://api.mangadex.org/' + path); if (!r.ok) throw new Error('source ' + r.status); return r.json(); };
+// For search: where can this manga be read in English? In the app, or on which sites (groups = the publishers' MangaDex groups)
+const where = id => async () => {
+  if ((await ask(`manga/${id}/feed?limit=1&includeExternalUrl=0&includeEmptyPages=0&${EN}`)).total) return {app: true, groups: [], hosts: []};
+  const live = (await ask(`manga/${id}/feed?limit=100&includeExternalUrl=1&order[chapter]=asc&${EN}`)).data.filter(c => LIVE.test(c.attributes.externalUrl || ''));
+  return {app: false, groups: [...new Set(live.flatMap(c => c.relationships.filter(r => r.type === 'scanlation_group').map(r => r.id)))], hosts: [...new Set(live.map(c => new URL(c.attributes.externalUrl).hostname))]};
+};
+
 // Is there really a chapter in this language: one that opens in the app, or with a group one on that publisher's site? MangaDex still lists titles whose chapters were taken down.
 // The answer is kept for 6 hours, for everyone, so MangaDex gets few of these questions.
 const has = async (req, ctx, id, lang, group) => {
@@ -14,7 +29,7 @@ const has = async (req, ctx, id, lang, group) => {
   const r = await get(`https://api.mangadex.org/${group ? `chapter?manga=${id}&groups[]=${group}&` : `manga/${id}/feed?includeExternalUrl=0&includeEmptyPages=0&`}${q}`);
   if (!r.ok) return json({error: 'source'}, r.status);
   const d = await r.json();
-  const out = json({has: d.total > 30 || d.data.some(c => c.attributes.pages || /^https:\/\/(?!(www\.)?(bilibilicomics\.com|mangadex\.org)\/)/.test(c.attributes.externalUrl || ''))}, 200, 21600);
+  const out = json({has: d.total > 30 || d.data.some(c => c.attributes.pages || LIVE.test(c.attributes.externalUrl || ''))}, 200, 21600);
   if (kept) ctx?.waitUntil(kept.put(req.url, out.clone()));
   return out;
 };
@@ -28,6 +43,7 @@ export default {
     try {
       if (p === '/api/pc/episodes') return await pass('https://www.peppercarrot.com/0_sources/episodes.json', 3600);
       if (p === '/api/md/statistics/manga') return await pass('https://api.mangadex.org/statistics/manga' + u.search, 3600);
+      if (m = p.match(new RegExp(`^/api/md/where/(${ID})$`))) return await keepFor(req, ctx, where(m[1]));
       if (m = p.match(new RegExp(`^/api/md/has/(${ID})/(en|ja)(?:/(${ID}))?$`))) return await has(req, ctx, ...m.slice(1));
       if (new RegExp(`^/api/md/manga(/${ID}(/feed)?)?$`).test(p)) return await pass('https://api.mangadex.org' + p.slice(7) + u.search, 300);
       if (m = p.match(new RegExp(`^/api/md/cover/(${ID})/([\\w-]+\\.(?:jpe?g|png|gif|webp)\\.(?:256|512)\\.jpg)$`, 'i'))) return await pass(`https://uploads.mangadex.org/covers/${m[1]}/${m[2]}`, 604800);

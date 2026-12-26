@@ -2,6 +2,10 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.2.0 (2026-12-26)
+- Search looks in every source at once and shows a list in place of the home list, like Where to watch. Each manga says where to read it: in the app, on an official site, or nowhere. "On your sources" comes first, "Not on your sources" below. An exact title is on top, then the most followed, and fan-made comics last (Claude's choice: MangaDex's own order hid the main series behind spin-offs). Why: "i want to have a list of manga and then already show in this item if they are available for me to read in the app (and which source)"; "filter items that i can watch on top and then all items i dont have source still show them at bottom".
+- Opening a found manga switches to its source, also in the dropdown on Home. Why: "once i click on it and i have the option to read it will switch to that source".
+
 ## v0.1.1 (2026-12-26)
 - Fix: right after an update the app could load with an old style file. Every file now carries the version number, so a new version always loads whole. Found while checking v0.1.0 live.
 
