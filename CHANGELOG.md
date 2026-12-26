@@ -2,6 +2,10 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.3.0 (2026-12-26)
+- MANGA MILLION as a source: the free official site of the publisher of One Piece. A manga opens on that site; the app shows the cover, the description and, when known, how many chapters are free. Search finds its manga too, and uses it when a manga can't be read in the app, before the other official sites. Why: "it seems like there are not enough sources for me to look for the mangas that i want to read", then "yes add".
+- Claude's notes: the titles are a saved list (`public/mangamillion.js`), because the site has no list an app can ask; new manga there need an update of that file. Its terms allow links from other sites. Manga that MangaDex marks as erotic are left out, like everywhere in the app. The app can't link to single chapters there, so it doesn't keep your place. The site is said to close at the end of 2027.
+
 ## v0.2.3 (2026-12-26)
 - The cross on Continue reading is gone. Tap and hold a cover (or right-click with a mouse) opens a small drawer instead, on every cover and search result: Continue or Start reading, Start this chapter again, Chapters and info, Add to or Remove from readlist, Remove from Continue reading. Why: "i dont like an x in the list. its too prominent"; "i like to have the tap and hold approach". The options are Claude's choice ("it should be usefull ones").
 

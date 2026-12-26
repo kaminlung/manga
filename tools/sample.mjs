@@ -2,7 +2,7 @@
 import {mkdir, writeFile} from 'node:fs/promises'; import vm from 'node:vm'; import {readFile} from 'node:fs/promises';
 const B = 'http://localhost:8787', out = 'public/sample', wait = ms => new Promise(r => setTimeout(r, ms));
 const ctx = vm.createContext({document: {documentElement: {dataset: {}}}, location: {hostname: 'x', search: ''}, URLSearchParams, console, fetch: async u => { await wait(260); return fetch(B + u); }});
-vm.runInContext(await readFile('public/sources.js', 'utf8') + ';globalThis.S={mangadex,pepper}', ctx);
+vm.runInContext(await readFile('public/mangamillion.js', 'utf8') + await readFile('public/sources.js', 'utf8') + ';globalThis.S={mangadex,pepper}', ctx);
 const {mangadex, pepper} = ctx.S; await mkdir(out, {recursive: true});
 const save = async (url, name) => { const r = await fetch(url.startsWith('/') ? B + url : url, {headers: {'user-agent': 'manga-reader-test/0.1'}}); if (!r.ok) throw new Error(r.status + ' ' + url); await writeFile(`${out}/${name}`, Buffer.from(await r.arrayBuffer())); return 'sample/' + name; };
 const BJ = '9fca3c19-ac41-4ebf-8735-f4e3becc2b3e', data = {};
