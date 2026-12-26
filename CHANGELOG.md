@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.1.1 (2026-12-26)
+- Fix: right after an update the app could load with an old style file. Every file now carries the version number, so a new version always loads whole. Found while checking v0.1.0 live.
+
 ## v0.1.0 (2026-12-26)
 - Readlist: a bookmark on every cover (also in the manga drawer) saves a manga on this device. Why: "i want to add a readlist same as the watchlist from watch app"; "have a bookmark icon on top of the manga".
 - Bottom bar with Home and For you; the readlist is on For you. Why: "this should be in a for you bottomtab bar like in watch app".

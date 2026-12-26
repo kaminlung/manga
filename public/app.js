@@ -1,6 +1,6 @@
 'use strict';
 {
-const VERSION = '0.1.0'; // raise with every update, and add a line to CHANGELOG.md
+const VERSION = '0.1.1'; // raise with every update, also behind ?v= in index.html (so no old file is used), and add a line to CHANGELOG.md
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const ICONS = {
