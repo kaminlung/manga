@@ -1,0 +1,7 @@
+# Saved covers and pages belong to their publishers: never commit them
+raw/
+publish/
+public/sample/
+node_modules/
+.dev.vars
+.wrangler/
