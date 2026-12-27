@@ -21,6 +21,11 @@ main{position:relative;z-index:1;max-width:1080px;margin:auto;padding:max(20px,c
    --clear is where that blur ends: titles, sticky bars, drawers and top buttons start there. Elsewhere it is just the status bar height. */
 :root{--clear:env(safe-area-inset-top,0px)}
 .app{--clear:calc(env(safe-area-inset-top,0px) + min(32px,env(safe-area-inset-top,0px)))} /* no status bar (phone held sideways): no extra space */
+/* Opened from the Home Screen, iPhones make the page shorter than the screen (WebKit bug 313800). The strip below it only ever gets the page colour, so the soft light fades out into that colour. */
+.app .aurora{-webkit-mask-image:linear-gradient(#000 55%,transparent calc(100% - 24px));mask-image:linear-gradient(#000 55%,transparent calc(100% - 24px))}
+.app:has(.drawer[open]){background:var(--sheet)} /* drawers and the reader have their own colour */
+.app:has(#reader[open]){background:#000}
+.app.white:has(#reader[open]){background:#fff}
 h1,h2,p{margin:0}
 h1{font-size:2.1rem;font-weight:800;letter-spacing:-.03em;line-height:1.05;color:var(--mut)}
 h1 span{color:var(--fg)}
