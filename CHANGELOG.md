@@ -2,6 +2,9 @@
 
 Newest first. The number shows next to "Find a manga" on the home page. Every update raises it: small changes 0.0.x, bigger ones 0.x.0, and 1.0.0 when it is live for friends and family. Write why a change was made in the owner's own words, or "reason not stated".
 
+## v0.4.5 (2026-12-27)
+- In the app on the iPhone Home Screen, the background runs on to the bottom of the screen instead of stopping above a flat strip, in dark and light mode, in the drawers and in the reader. Why: the owner reported the strip in Jyugo translate, and answered "yes fix watch and manga" when offered the same fix here. Claude's note: iPhones make the page shorter than the screen (WebKit bug 313800) and paint only the page color below it, so the soft light now fades into that color. Checked with a simulated strip, not on an iPhone.
+
 ## v0.4.4 (2026-12-27)
 - In the title at the top, "Manga" is now the bright word and "reader" the soft one, instead of the other way around. Why: "highlight the titles for all 3 apps to watch, manga and jyugo", then "i mean white". Claude's note: in light mode the bright word is black, because white would not show there.
 
